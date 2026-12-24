@@ -18,6 +18,8 @@ const defaults = {
   showHidden: true,
   sidebar: true,
   sidebarWidth: 380,
+  /** Các thư mục phiên đang đóng. */
+  collapsed: [] as string[],
   editor: "",
   downloadDir: "",
   monitor: true,

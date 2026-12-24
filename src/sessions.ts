@@ -216,7 +216,6 @@ export function saveSession(s: Session) {
 export function sessionTree(connect: (s: Session) => void) {
   const search = h("input", { type: "search", placeholder: live("Search sessions…", "Tìm phiên…"), oninput: () => draw() });
   const tree = h("div", { class: "tree" });
-  const collapsed = new Set<string>();
   let selected = "";
 
   const create = async (folder = "") => {
@@ -274,6 +273,7 @@ export function sessionTree(connect: (s: Session) => void) {
           if (!name || name === f) return;
           if (store.folders.includes(name)) return toast(tr("That folder already exists.", "Thư mục này đã có."), "error");
           store.folders = store.folders.map((x) => (x === f ? name : x));
+          store.settings.collapsed = store.settings.collapsed.map((x) => (x === f ? name : x));
           store.sessions.forEach((s) => s.folder === f && (s.folder = name));
           changed();
         },
@@ -287,6 +287,7 @@ export function sessionTree(connect: (s: Session) => void) {
           const text = n ? tr(`${n} session(s) inside will be moved out, not deleted.`, `${n} phiên bên trong sẽ được đưa ra ngoài, không bị xoá.`) : tr("The folder is empty.", "Thư mục đang trống.");
           if (!(await confirmBox(tr(`Delete folder "${f}"?`, `Xoá thư mục "${f}"?`), text, tr("Delete", "Xoá"), true))) return;
           store.folders = store.folders.filter((x) => x !== f);
+          store.settings.collapsed = store.settings.collapsed.filter((x) => x !== f);
           store.sessions.forEach((s) => s.folder === f && (s.folder = ""));
           changed();
         },
@@ -314,6 +315,14 @@ export function sessionTree(connect: (s: Session) => void) {
       s.name && h("small", { class: "address" }, s.port === 22 ? s.host : `${s.host}:${s.port}`),
     );
 
+  const toggle = (f: string) => {
+    // Đang tìm thì thư mục luôn mở; bấm vào không đổi trạng thái đã lưu.
+    if (search.value.trim()) return;
+    const old = store.settings.collapsed;
+    store.settings.collapsed = old.includes(f) ? old.filter((x) => x !== f) : [...old, f];
+    changed();
+  };
+
   function draw() {
     const q = search.value.trim().toLowerCase();
     const shown = store.sessions
@@ -323,13 +332,13 @@ export function sessionTree(connect: (s: Session) => void) {
     for (const f of [...store.folders].sort((a, b) => a.localeCompare(b, "vi"))) {
       const inside = shown.filter((s) => s.folder === f);
       if (q && !inside.length) continue;
-      const open = !!q || !collapsed.has(f);
+      const open = !!q || !store.settings.collapsed.includes(f);
       nodes.push(
         h(
           "div",
           {
             class: `node folder${open ? " open" : ""}`,
-            onclick: () => (collapsed.delete(f) || collapsed.add(f), draw()),
+            onclick: () => toggle(f),
             oncontextmenu: (e: MouseEvent) => (e.stopPropagation(), folderMenu(e, f)),
           },
           icon("chevron", 12),
