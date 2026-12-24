@@ -310,12 +310,14 @@ export function sessionTree(connect: (s: Session) => void) {
       },
       icon(s.kind, 18),
       h("span", {}, label(s)),
+      // Phiên không đặt tên thì nhãn đã là địa chỉ, khỏi lặp lại.
+      s.name && h("small", { class: "address" }, s.port === 22 ? s.host : `${s.host}:${s.port}`),
     );
 
   function draw() {
     const q = search.value.trim().toLowerCase();
     const shown = store.sessions
-      .filter((s) => !q || `${s.name} ${s.user}@${s.host} ${s.folder}`.toLowerCase().includes(q))
+      .filter((s) => !q || `${s.name} ${s.user}@${s.host}:${s.port} ${s.folder}`.toLowerCase().includes(q))
       .sort((a, b) => label(a).localeCompare(label(b), "vi", { numeric: true }));
     const nodes: Node[] = [];
     for (const f of [...store.folders].sort((a, b) => a.localeCompare(b, "vi"))) {
