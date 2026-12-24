@@ -1,0 +1,137 @@
+/*
+ * Mỗi kiểu giao diện = một bộ biến + vài khác biệt về hình khối.
+ * Biến đuôi -c là màu gốc; --bg, --panel, --bar, --term là màu đã trộn độ trong suốt.
+ */
+[data-look] {
+  --bg: color-mix(in srgb, var(--bg-c) var(--alpha), transparent);
+  --panel: color-mix(in srgb, var(--panel-c) var(--alpha), transparent);
+  --bar: linear-gradient(color-mix(in srgb, var(--bar-1) var(--alpha), transparent), color-mix(in srgb, var(--bar-2) var(--alpha), transparent));
+  --term: color-mix(in srgb, var(--term-c) var(--alpha), transparent);
+}
+[data-mode="light"] { --danger: #c62828; --ok: #1a8f3c; --shadow: 0 10px 34px rgb(15 23 42 / 0.28); color-scheme: light; }
+[data-mode="dark"] { --danger: #ff6b68; --ok: #4cc46f; --shadow: 0 10px 34px rgb(0 0 0 / 0.5); color-scheme: dark; }
+
+/* ---- Classic: MobaXterm ---- */
+[data-look="classic"] { --r: 4px; --R: 6px; --tab-r: 7px 7px 0 0; --font: "Ubuntu Sans", Ubuntu, "Noto Sans", sans-serif; --term-c: #0c0f14; }
+[data-look="classic"][data-mode="light"] { --bg-c: #f3f4f6; --panel-c: #ffffff; --bar-1: #fdfdfe; --bar-2: #e6e9ee; --line: #c9ced6; --text: #1d2430; --muted: #667085; --hover: #e3edfb; --select: #cde2fc; --accent: #1f6feb; }
+[data-look="classic"][data-mode="dark"] { --bg-c: #1b1f27; --panel-c: #232833; --bar-1: #2e3441; --bar-2: #262b36; --line: #3a4150; --text: #e3e7ee; --muted: #98a2b3; --hover: #303848; --select: #2c4a75; --accent: #4c8dff; }
+
+/* ---- Modern: các khối bo tròn nổi trên nền ---- */
+[data-look="modern"] { --r: 8px; --R: 12px; --tab-r: 9px; --font: "Ubuntu Sans", Ubuntu, "Noto Sans", sans-serif; --term-c: #10131f; }
+[data-look="modern"][data-mode="light"] { --bg-c: #eceef6; --panel-c: #ffffff; --bar-1: #eceef6; --bar-2: #eceef6; --line: #dcdfec; --text: #1b1d2e; --muted: #6b7090; --hover: #eef0ff; --select: #dfe3ff; --accent: #5b5bf0; }
+[data-look="modern"][data-mode="dark"] { --bg-c: #141624; --panel-c: #1e2133; --bar-1: #141624; --bar-2: #141624; --line: #2f334b; --text: #e7e9f7; --muted: #959ab8; --hover: #282c43; --select: #363a68; --accent: #8583ff; }
+
+/* ---- Flat: màu đặc, vuông vắn, không viền ---- */
+[data-look="flat"] { --r: 0px; --R: 0px; --tab-r: 0; --font: "Ubuntu Sans", Ubuntu, "Noto Sans", sans-serif; --term-c: #1b1b1b; }
+[data-look="flat"][data-mode="light"] { --bg-c: #e9ecef; --panel-c: #f8f9fa; --bar-1: #0b7285; --bar-2: #0b7285; --line: #dde1e5; --text: #212529; --muted: #5c6670; --hover: #dfe7ea; --select: #b9e2e8; --accent: #0b7285; }
+[data-look="flat"][data-mode="dark"] { --bg-c: #202326; --panel-c: #2a2e32; --bar-1: #095c6b; --bar-2: #095c6b; --line: #363b40; --text: #eceff1; --muted: #a0a9b0; --hover: #363c41; --select: #0f5563; --accent: #22b8cf; }
+
+/* ---- Claude: tông giấy ấm, ít màu ---- */
+[data-look="claude"] { --r: 8px; --R: 12px; --tab-r: 8px; --font: "Ubuntu Sans", "Noto Sans", system-ui, sans-serif; --term-c: #1f1e1d; }
+[data-look="claude"][data-mode="light"] { --bg-c: #f5f4ee; --panel-c: #faf9f5; --bar-1: #f5f4ee; --bar-2: #f5f4ee; --line: #e3e0d5; --text: #1f1e1d; --muted: #75726a; --hover: #ecebe2; --select: #e5e2d6; --accent: #c15f3c; }
+[data-look="claude"][data-mode="dark"] { --bg-c: #1f1e1d; --panel-c: #262624; --bar-1: #1f1e1d; --bar-2: #1f1e1d; --line: #3a3936; --text: #f0eee6; --muted: #a3a097; --hover: #30302d; --select: #3d3c38; --accent: #d97757; --term-c: #191817; }
+
+/* ---- Glass: kính, hợp với cửa sổ trong suốt ---- */
+[data-look="glass"] { --r: 9px; --R: 14px; --tab-r: 10px; --font: "Ubuntu Sans", Ubuntu, "Noto Sans", sans-serif; --term-c: #080c16; }
+[data-look="glass"][data-mode="light"] { --bg-c: #e8f0fa; --panel-c: #f7fbff; --bar-1: #ffffff; --bar-2: #e3eefb; --line: rgb(90 120 160 / 0.28); --text: #14233a; --muted: #4d6079; --hover: rgb(255 255 255 / 0.65); --select: rgb(56 152 236 / 0.28); --accent: #0a84d6; }
+[data-look="glass"][data-mode="dark"] { --bg-c: #0d1424; --panel-c: #131c30; --bar-1: #1d2a45; --bar-2: #111a2e; --line: rgb(170 200 255 / 0.18); --text: #eaf2ff; --muted: #a6b6d0; --hover: rgb(140 180 255 / 0.14); --select: rgb(90 170 255 / 0.3); --accent: #4fb3ff; }
+
+/* ==== Hình khối riêng của từng kiểu ==== */
+
+/* Modern, Claude, Glass: thanh công cụ gọn một hàng, tab dạng viên */
+:root:is([data-look="modern"], [data-look="claude"], [data-look="glass"]) {
+  .toolbar { align-items: center; border-bottom: 0; padding: 6px 10px 2px; }
+  .big { flex-direction: row; gap: 7px; min-width: 0; padding: 6px 10px; font-size: 13px; }
+  .big:hover { border-color: transparent; }
+  /* !important: cỡ biểu tượng vốn đặt bằng thuộc tính style. */
+  .big .icon, .big svg { width: 19px !important; height: 19px !important; }
+  .sep { align-self: stretch; margin: 7px 4px; }
+  .win { border-color: transparent; background: none; }
+  .win:not(.close):hover { background: var(--hover); }
+  .bar-row { align-items: center; padding: 4px 10px 6px; border-bottom: 0; }
+  .bar-row > input { margin: 0; }
+  .tab { height: 30px; margin-right: 4px; padding: 0 10px; border-color: transparent; background: none; }
+  .tab:hover { background: var(--hover); }
+  .tab.on { border: 1px solid var(--line); background: var(--panel); box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
+  /* Hai tab Phiên/SFTP nằm ngang trên đầu thanh bên */
+  aside { flex-direction: column; }
+  .rail { flex-direction: row; gap: 4px; padding: 6px; border-right: 0; background: none; }
+  .rail button { flex: 1; flex-direction: row-reverse; justify-content: center; padding: 6px; border-color: transparent; border-radius: var(--r); }
+  .rail button span:first-child { writing-mode: horizontal-tb; transform: none; }
+  .rail button.on { background: var(--select); box-shadow: none; }
+  .pane-tools { background: none; border-bottom: 0; }
+  .row.head { background: none; }
+  .side-body { min-height: 0; }
+}
+@media (max-width: 1180px) {
+  :root:is([data-look="modern"], [data-look="claude"], [data-look="glass"]) .big > span:last-child { display: none; }
+}
+
+:root:is([data-look="modern"], [data-look="glass"]) {
+  .work { gap: 0; padding: 0 10px 10px; background: var(--bg); }
+  aside, .center { overflow: hidden; border: 1px solid var(--line); border-radius: var(--R); box-shadow: 0 2px 10px rgb(20 25 60 / 0.09); }
+  .rail { background: var(--panel); }
+  .splitter { width: 10px; border: 0; background: none; }
+  .splitter:hover { background: linear-gradient(90deg, transparent 4px, var(--accent) 4px 6px, transparent 6px); }
+}
+:root[data-look="modern"] .tab.on { color: var(--accent); }
+:root[data-look="modern"] button.primary { box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* Glass đang trong suốt: khe giữa các khối nhìn thẳng ra màn hình phía sau */
+:root[data-look="glass"] {
+  .work { background: none; }
+  .toolbar { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .bar-row { padding-top: 6px; }
+  aside, .center { box-shadow: inset 0 1px rgb(255 255 255 / 0.14), 0 4px 18px rgb(0 10 40 / 0.18); }
+  button.primary { background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 80%, #003)); }
+}
+
+:root[data-look="flat"] {
+  .toolbar { border-bottom: 0; padding: 0 0 0 4px; color: #fff; }
+  .toolbar button { color: #fff; }
+  .big { padding: 7px 10px; border: 0; }
+  .big:hover, .big.on { background: rgb(255 255 255 / 0.18); }
+  .sep { background: rgb(255 255 255 / 0.25); }
+  .wins { gap: 0; align-self: stretch; }
+  .win { width: 46px; height: 100%; border: 0; border-radius: 0; background: none; }
+  .win:not(.close):hover { background: rgb(255 255 255 / 0.18); }
+  .bar-row { border-bottom: 0; }
+  .tab { border: 0; margin-right: 1px; }
+  .tab.on { box-shadow: inset 0 -3px var(--accent); }
+  .rail { border-right: 0; padding: 0; gap: 0; }
+  .rail button { border: 0; padding: 14px 7px; }
+  .splitter { width: 4px; border: 0; }
+  .pane-tools { background: none; border-bottom: 0; }
+  .card, button:not(.flat, .win, .big, .tab, .primary, .danger) { border-color: transparent; background-color: var(--bg); }
+  .card:hover { background: var(--select); }
+  dialog, .menu { border: 0; }
+  dialog header { background: var(--bar-1); color: #fff; border: 0; }
+}
+
+:root[data-look="claude"] {
+  /* Biểu tượng nhiều màu lạc tông với kiểu này, nên đưa về một sắc. */
+  .big .icon, .tab .icon, .rail .icon, .node .icon, .kind .icon, .col-name .icon, .card .icon, .brand .icon { filter: grayscale(1); opacity: 0.85; }
+  .work { border-top: 1px solid var(--line); }
+  .splitter { width: 4px; border-inline: 0; border-right: 1px solid var(--line); background: var(--panel); }
+  .rail { background: var(--panel); }
+  .node { padding-block: 6px; border-radius: var(--r); }
+  .brand h1, .cards h2 { font-family: "Noto Serif", Georgia, serif; font-weight: 500; }
+  .brand h1 { font-size: 34px; }
+  .card { padding: 14px; border-radius: var(--R); }
+  .dot.open { background: var(--accent); }
+}
+
+/* ==== Hộp thoại chọn giao diện ==== */
+.looks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.look { display: flex; flex-direction: column; gap: 3px; padding: 7px; text-align: left; }
+.look small { color: var(--muted); font-size: 11px; line-height: 1.25; }
+.look.on, .segments .on { border-color: var(--accent) !important; box-shadow: inset 0 0 0 1px var(--accent); }
+.swatch { --alpha: 100%; display: grid; grid: 14px 44px / 30% 1fr; gap: 1px; width: 100%; margin-bottom: 4px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--R); background: var(--line); }
+.sw-bar { grid-column: 1 / -1; background: var(--bar); }
+.sw-side { background: linear-gradient(var(--select), var(--select)) 0 8px / 100% 9px no-repeat, var(--panel); }
+.sw-term { padding: 5px; background: var(--term); color: #6ee787; font: 10px monospace; }
+.segments { display: flex; gap: 6px; }
+input[type="range"] { padding: 0; accent-color: var(--accent); border: 0; background: none; }
+dialog:has(.looks) { width: 700px; }
+/* Che nền ít hơn để thấy ngay kiểu đang chọn. */
+dialog:has(.looks)::backdrop { background: rgb(10 15 25 / 0.12); }
