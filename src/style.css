@@ -3,6 +3,9 @@
 html, body { height: 100%; margin: 0; }
 /* Có ảnh nền (dù vô hình) thì nền của body không lan ra cả cửa sổ, nên góc bo mới thật sự trong suốt. */
 html { background-image: linear-gradient(transparent, transparent); overflow: hidden; }
+/* Vùng có thanh cuộn được WebKit vẽ trên lớp riêng, chữ ở đó khử răng cưa kiểu khác nên trông đậm hẳn lên.
+   Ép cả ứng dụng về một kiểu để chữ không đổi nét khi danh sách dài ra. */
+html { -webkit-font-smoothing: antialiased; }
 /* Trong suốt: mỗi vùng tự vẽ nền đúng một lần, không vùng nào nằm trên nền của body. */
 [data-translucent] body { background: none; }
 .floating { border: 1px solid var(--line); border-radius: 10px; }
