@@ -43,8 +43,8 @@ const terminalTheme = () => {
   const background = getComputedStyle(document.documentElement).getPropertyValue("--term-c").trim();
   return { ...COLORS, background: `${background}00`, cursorAccent: background };
 };
-export const fontFamily = () =>
-  `${store.settings.fontFamily ? `"${store.settings.fontFamily}", ` : ""}"Ubuntu Sans Mono", "Ubuntu Mono", "DejaVu Sans Mono", monospace`;
+export const fontFamily = (name = store.settings.fontFamily) =>
+  `${name ? `"${name}", ` : ""}"Ubuntu Sans Mono", "Ubuntu Mono", "DejaVu Sans Mono", monospace`;
 
 /**
  * Thứ xterm tự trả lời server (vị trí con trỏ, loại terminal, màu, focus) hoặc toạ độ chuột.

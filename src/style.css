@@ -156,6 +156,9 @@ main { flex: 1; min-height: 0; position: relative; }
 .update-bar { display: flex; align-items: center; gap: 8px; padding: 5px 10px; background: var(--select); border-bottom: 1px solid var(--line); }
 .update-bar button { padding: 3px 11px; }
 
+/* Xem thử phông trong Cài đặt */
+.font-sample { padding: 7px 10px; overflow: hidden; white-space: nowrap; border-radius: var(--r); background: var(--term-c); color: #d8dee6; }
+
 /* Lệnh mẫu và tunnel */
 .macro span:not(.icon) { min-width: 0; }
 .macro small { display: block; overflow: hidden; text-overflow: ellipsis; font-family: monospace; }

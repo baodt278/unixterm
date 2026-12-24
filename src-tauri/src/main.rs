@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod choices;
 mod config;
 mod lang;
 mod monitor;
@@ -63,6 +64,12 @@ fn environment() -> Value {
         "home": dirs::home_dir().unwrap_or_else(|| "/".into()),
         "downloads": dirs::download_dir().or_else(dirs::home_dir),
     })
+}
+
+/// Không để async: lệnh thường chạy trên luồng chính, nơi GTK yêu cầu.
+#[tauri::command]
+fn setting_choices() -> choices::Choices {
+    choices::list()
 }
 
 #[tauri::command]
@@ -302,7 +309,7 @@ fn cancel_transfer(core: App<'_>, id: String) {
     }
 }
 
-/// Mở file: `editor` rỗng = trình soạn thảo mặc định; `system` = ứng dụng mặc định theo loại file.
+/// Mở file: `editor` rỗng = trình soạn thảo mặc định, "app:…" = ứng dụng, còn lại là lệnh; `system` = ứng dụng mặc định theo loại file.
 #[tauri::command]
 async fn open_file(
     core: App<'_>,
@@ -321,6 +328,12 @@ async fn open_file(
 fn launch(path: PathBuf, system: bool, editor: &str) -> anyhow::Result<()> {
     let mut words = editor.split_whitespace();
     let mut cmd = match words.next() {
+        // Chọn từ danh sách trong Cài đặt: "app:<tên file .desktop>".
+        Some(program) if !system && program.starts_with("app:") => {
+            let mut c = Command::new("gtk-launch");
+            c.arg(&program[4..]);
+            c
+        }
         Some(program) if !system => {
             let mut c = Command::new(program);
             c.args(words);
@@ -396,6 +409,7 @@ fn main() {
             save_config,
             import_ssh_config,
             environment,
+            setting_choices,
             forget_password,
             connect,
             disconnect,

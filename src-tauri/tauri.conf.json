@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "UnixTerm",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "identifier": "io.github.unixterm",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -36,6 +36,6 @@
     "shortDescription": "SSH & SFTP client",
     "longDescription": "SSH & SFTP client for Ubuntu with a MobaXterm-style interface.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png"],
-    "linux": { "deb": { "section": "net" } }
+    "linux": { "deb": { "section": "net", "depends": ["libgtk-3-bin", "xdg-utils"] } }
   }
 }

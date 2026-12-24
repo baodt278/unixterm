@@ -1,7 +1,7 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "@xterm/xterm/css/xterm.css";
-import type { Session } from "./api";
+import { api, type Session } from "./api";
 import { applyAppearance, openAppearance } from "./appearance";
 import { h, icon, type IconName } from "./dom";
 import { live, tr, type Text } from "./i18n";
@@ -11,7 +11,7 @@ import { importMenu, importSessions, label, newSession, editSession, parseTarget
 import { changed, flush, loadStore, onChange, store } from "./store";
 import "./style.css";
 import "./looks.css";
-import { routeEvents, SftpTab, SshTab, type Tab } from "./tabs";
+import { fontFamily, routeEvents, SftpTab, SshTab, type Tab } from "./tabs";
 import { activeTransfers, dock, toggleDock } from "./transfers";
 import { openTunnels } from "./tunnels";
 import { checkUpdates, updateBar } from "./updates";
@@ -400,9 +400,35 @@ async function openSettings() {
   const lang = h("select", {}, h("option", { value: "en" }, "English"), h("option", { value: "vi" }, "Tiếng Việt"));
   lang.value = s.lang;
   const size = h("input", { type: "number", min: "8", max: "40", value: String(s.fontSize), required: true });
-  const font = h("input", { value: s.fontFamily, placeholder: tr("default: Ubuntu Mono", "mặc định: Ubuntu Mono") });
+  // Không lấy được danh sách thì vẫn mở Cài đặt với lựa chọn mặc định và giá trị đang dùng.
+  const none: Awaited<ReturnType<typeof api.settingChoices>> = { fonts: [], editors: [], defaultEditor: null };
+  const choices = await api.settingChoices().catch(() => none);
+  const option = (value: string, text: string) => h("option", { value }, text);
+
+  const fonts = s.fontFamily && !choices.fonts.includes(s.fontFamily) ? [s.fontFamily, ...choices.fonts] : choices.fonts;
+  const font = h("select", { onchange: () => preview() }, option("", tr("Default", "Mặc định")), ...fonts.map((f) => option(f, f)));
+  font.value = s.fontFamily;
+  const sample = h("code", { class: "font-sample" }, "$ ls -la  0O 1lI {}[] Tiếng Việt");
+  const preview = () => {
+    sample.style.fontFamily = fontFamily(font.value);
+    sample.style.fontSize = `${Math.min(40, Number(size.value) || s.fontSize)}px`;
+  };
+  size.addEventListener("input", preview);
+  preview();
   const scrollback = h("input", { type: "number", min: "0", max: "200000", value: String(s.scrollback), required: true });
-  const editor = h("input", { value: s.editor, placeholder: tr("system default, or: code, gedit…", "mặc định của hệ thống, hoặc: code, gedit…"), spellcheck: false });
+  const systemEditor = choices.defaultEditor ? ` (${choices.defaultEditor})` : "";
+  const known = !s.editor || choices.editors.some((x) => `app:${x.id}` === s.editor);
+  const editor = h(
+    "select",
+    { onchange: () => (commandRow.hidden = editor.value !== "command") },
+    option("", tr("System default", "Mặc định của hệ thống") + systemEditor),
+    ...choices.editors.map((x) => option(`app:${x.id}`, x.name)),
+    option("command", tr("Other command…", "Lệnh khác…")),
+  );
+  editor.value = known ? s.editor : "command";
+  const command = h("input", { value: known ? "" : s.editor, placeholder: "code --wait", spellcheck: false });
+  const commandRow = field(tr("Command", "Lệnh"), command);
+  commandRow.hidden = known;
   const copy = check(tr("Copy on select", "Bôi đen là sao chép"), s.copyOnSelect);
   const paste = check(tr("Right-click to paste (Shift + right-click for the menu)", "Chuột phải để dán (Shift + chuột phải mở menu)"), s.rightClickPaste);
   const watch = check(tr("Show server CPU, RAM, disk and network under the terminal", "Hiện CPU, RAM, ổ đĩa, mạng của server dưới terminal"), s.monitor);
@@ -415,8 +441,10 @@ async function openSettings() {
       field(tr("Language", "Ngôn ngữ"), lang),
       field(tr("Terminal font size", "Cỡ chữ terminal"), size),
       field(tr("Terminal font", "Phông terminal"), font),
+      sample,
       field(tr("Scrollback lines", "Số dòng cuộn lại"), scrollback),
       field(tr("Text editor", "Trình soạn thảo"), editor),
+      commandRow,
       copy.el,
       paste.el,
       watch.el,
@@ -428,9 +456,9 @@ async function openSettings() {
   Object.assign(s, {
     lang: lang.value,
     fontSize: Number(size.value),
-    fontFamily: font.value.trim(),
+    fontFamily: font.value,
     scrollback: Number(scrollback.value),
-    editor: editor.value.trim(),
+    editor: editor.value === "command" ? command.value.trim() : editor.value,
     copyOnSelect: copy.input.checked,
     rightClickPaste: paste.input.checked,
     monitor: watch.input.checked,

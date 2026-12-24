@@ -131,7 +131,6 @@
 .sw-side { background: linear-gradient(var(--select), var(--select)) 0 8px / 100% 9px no-repeat, var(--panel); }
 .sw-term { padding: 5px; background: var(--term); color: #6ee787; font: 10px monospace; }
 .segments { display: flex; gap: 6px; }
-input[type="range"] { padding: 0; accent-color: var(--accent); border: 0; background: none; }
 dialog:has(.looks) { width: 700px; }
 /* Che nền ít hơn để thấy ngay kiểu đang chọn. */
 dialog:has(.looks)::backdrop { background: rgb(10 15 25 / 0.12); }

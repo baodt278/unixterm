@@ -13,7 +13,10 @@ const looks: [Look, string, () => string][] = [
   ["glass", "Glass", () => tr("See-through panels", "Kính trong suốt")],
 ];
 /** Glass chỉ có ý nghĩa khi cửa sổ trong suốt, nên chọn nó là tự hạ độ đục. */
-const GLASS_OPACITY = 82;
+const GLASS_OPACITY = 80;
+/** Mỗi lần bấm mũi tên đổi 5%. */
+const STEP = 5;
+const snap = (n: number) => Math.max(50, Math.min(100, Math.round(n / STEP) * STEP));
 
 const mode = () => {
   const { theme } = store.settings;
@@ -33,8 +36,8 @@ export function applyAppearance() {
 export async function openAppearance() {
   const s = store.settings;
   const before = { look: s.look, theme: s.theme, opacity: s.opacity };
-  const value = h("output", { class: "muted" });
-  const slider = h("input", { type: "range", min: "50", max: "100", step: "1" });
+  s.opacity = snap(s.opacity);
+  const opacity = h("input", { type: "number", min: "50", max: "100", step: String(STEP), required: true });
   const cards = looks.map(([look, name, note]) =>
     h(
       "button",
@@ -64,14 +67,20 @@ export async function openAppearance() {
       (c.firstChild as HTMLElement).dataset.mode = mode();
     });
     modes.forEach((b, i) => b.classList.toggle("on", ["light", "dark", "auto"][i] === s.theme));
-    slider.value = String(s.opacity);
-    value.textContent = `${s.opacity}%`;
+    opacity.value = String(s.opacity);
   };
   const show = () => (paint(), changed());
-  slider.addEventListener("input", () => {
-    s.opacity = Number(slider.value);
-    value.textContent = `${s.opacity}%`;
+  opacity.addEventListener("input", () => {
+    // Đang gõ dở ("8" của "80") thì chưa áp dụng.
+    const n = Number(opacity.value);
+    if (n < 50 || n > 100) return;
+    s.opacity = n;
     applyAppearance();
+  });
+  // Gõ tay số lẻ hoặc ngoài khoảng thì đưa về mức gần nhất.
+  opacity.addEventListener("change", () => {
+    s.opacity = snap(Number(opacity.value) || before.opacity);
+    show();
   });
   paint();
   const ok = await modal({
@@ -81,7 +90,7 @@ export async function openAppearance() {
     body: [
       h("div", { class: "looks" }, ...cards),
       field(tr("Mode", "Nền"), h("div", { class: "segments" }, ...modes)),
-      field(tr("Opacity", "Độ đục"), slider, value),
+      field(tr("Opacity (%)", "Độ đục (%)"), opacity),
     ],
     value: () => true,
   });

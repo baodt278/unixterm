@@ -91,6 +91,8 @@ export const api = {
   loadConfig: () => invoke<Record<string, unknown>>("load_config"),
   saveConfig: (config: unknown) => invoke<void>("save_config", { config }),
   setLanguage: (lang: string) => invoke<void>("set_language", { lang }),
+  settingChoices: () =>
+    invoke<{ fonts: string[]; editors: { id: string; name: string }[]; defaultEditor: string | null }>("setting_choices"),
   importSshConfig: () => invoke<Imported[]>("import_ssh_config"),
   importMobaxterm: (path: string) => invoke<Imported[]>("import_mobaxterm", { path }),
   readText: (path: string) => invoke<string>("read_text", { path }),
