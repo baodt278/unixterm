@@ -1,7 +1,7 @@
 import { h } from "./dom";
 import { tr } from "./i18n";
 import { changed, store } from "./store";
-import { field, modal } from "./ui";
+import { field } from "./ui";
 
 export type Look = "classic" | "modern" | "flat" | "claude" | "glass";
 
@@ -32,8 +32,11 @@ export function applyAppearance() {
   root.toggleAttribute("data-translucent", store.settings.opacity < 100);
 }
 
-/** Bấm là thấy ngay trên cửa sổ thật; Huỷ thì trả lại như cũ. */
-export async function openAppearance() {
+/**
+ * Phần giao diện trong hộp Cài đặt. Bấm là thấy ngay trên cửa sổ thật;
+ * gọi `restore` khi người dùng huỷ để trả lại như cũ.
+ */
+export function appearanceFields() {
   const s = store.settings;
   const before = { look: s.look, theme: s.theme, opacity: s.opacity };
   s.opacity = snap(s.opacity);
@@ -41,11 +44,10 @@ export async function openAppearance() {
   const cards = looks.map(([look, name, note]) =>
     h(
       "button",
-      { type: "button", class: "look", onclick: () => pick(look) },
+      { type: "button", class: "look", title: note(), onclick: () => pick(look) },
       // Mẫu thu nhỏ dùng chính các biến màu của kiểu đó.
       h("div", { class: "swatch", "data-look": look }, h("i", { class: "sw-bar" }), h("i", { class: "sw-side" }), h("i", { class: "sw-term" }, "$ _")),
       h("b", {}, name),
-      h("small", {}, note()),
     ),
   );
   const modeButton = (m: typeof s.theme, text: string) =>
@@ -83,17 +85,15 @@ export async function openAppearance() {
     show();
   });
   paint();
-  const ok = await modal({
-    title: tr("Appearance", "Giao diện"),
-    ok: tr("Save", "Lưu"),
-    wide: true,
-    body: [
+  return {
+    fields: [
       h("div", { class: "looks" }, ...cards),
       field(tr("Mode", "Nền"), h("div", { class: "segments" }, ...modes)),
       field(tr("Opacity (%)", "Độ đục (%)"), opacity),
     ],
-    value: () => true,
-  });
-  if (!ok) Object.assign(s, before);
-  changed();
+    restore: () => {
+      Object.assign(s, before);
+      changed();
+    },
+  };
 }

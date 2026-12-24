@@ -2,7 +2,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "@xterm/xterm/css/xterm.css";
 import { api, type Session } from "./api";
-import { applyAppearance, openAppearance } from "./appearance";
+import { appearanceFields, applyAppearance } from "./appearance";
 import { h, icon, type IconName } from "./dom";
 import { live, tr, type Text } from "./i18n";
 import { macroList } from "./macros";
@@ -49,8 +49,7 @@ async function start() {
       active ? void openTunnels(active) : toast(tr("Open a session first.", "Hãy mở một phiên trước.")),
     ),
     h("i", { class: "sep" }),
-    big("look", live("Appearance", "Giao diện"), live("Choose a look and opacity", "Chọn kiểu giao diện và độ trong suốt"), () => void openAppearance()),
-    big("settings", live("Settings", "Cài đặt"), live("Settings", "Cài đặt"), () => void openSettings()),
+    big("settings", live("Settings", "Cài đặt"), live("Look, terminal, editor and updates", "Giao diện, terminal, trình soạn thảo, cập nhật"), () => void openSettings()),
     big("help", live("Help", "Trợ giúp"), live("Shortcuts and tips", "Phím tắt và mẹo"), () => void openHelp()),
     drag("span", "grow"),
     windowButtons(),
@@ -408,7 +407,7 @@ async function openSettings() {
   const fonts = s.fontFamily && !choices.fonts.includes(s.fontFamily) ? [s.fontFamily, ...choices.fonts] : choices.fonts;
   const font = h("select", { onchange: () => preview() }, option("", tr("Default", "Mặc định")), ...fonts.map((f) => option(f, f)));
   font.value = s.fontFamily;
-  const sample = h("code", { class: "font-sample" }, "$ ls -la  0O 1lI {}[] Tiếng Việt");
+  const sample = h("code", { class: "font-sample" }, "ls -la 0O 1lI Việt");
   const preview = () => {
     sample.style.fontFamily = fontFamily(font.value);
     sample.style.fontSize = `${Math.min(40, Number(size.value) || s.fontSize)}px`;
@@ -421,7 +420,7 @@ async function openSettings() {
   const editor = h(
     "select",
     { onchange: () => (commandRow.hidden = editor.value !== "command") },
-    option("", tr("System default", "Mặc định của hệ thống") + systemEditor),
+    option("", tr("System default", "Theo hệ thống") + systemEditor),
     ...choices.editors.map((x) => option(`app:${x.id}`, x.name)),
     option("command", tr("Other command…", "Lệnh khác…")),
   );
@@ -434,25 +433,32 @@ async function openSettings() {
   const watch = check(tr("Show server CPU, RAM, disk and network under the terminal", "Hiện CPU, RAM, ổ đĩa, mạng của server dưới terminal"), s.monitor);
   const auto = check(tr("Check for updates once a day", "Mỗi ngày tự kiểm tra bản mới"), s.autoUpdate);
   const checkNow = h("button", { type: "button", onclick: () => void checkUpdates(true) }, tr("Check now", "Kiểm tra ngay"));
+  const appearance = appearanceFields();
+  const section = (text: string) => h("h3", {}, text);
   const ok = await modal({
     title: tr("Settings", "Cài đặt"),
     ok: tr("Save", "Lưu"),
+    wide: true,
     body: [
+      section(tr("Appearance", "Giao diện")),
       field(tr("Language", "Ngôn ngữ"), lang),
+      ...appearance.fields,
+      section("Terminal"),
       field(tr("Terminal font size", "Cỡ chữ terminal"), size),
       field(tr("Terminal font", "Phông terminal"), font),
-      sample,
+      field(tr("Preview", "Xem thử"), sample),
       field(tr("Scrollback lines", "Số dòng cuộn lại"), scrollback),
-      field(tr("Text editor", "Trình soạn thảo"), editor),
-      commandRow,
       copy.el,
       paste.el,
       watch.el,
+      section(tr("Files and updates", "File và cập nhật")),
+      field(tr("Text editor", "Trình soạn thảo"), editor),
+      commandRow,
       h("div", { class: "row-controls" }, auto.el, h("span", { class: "grow" }), checkNow),
     ],
     value: () => true,
   });
-  if (!ok) return;
+  if (!ok) return appearance.restore();
   Object.assign(s, {
     lang: lang.value,
     fontSize: Number(size.value),
