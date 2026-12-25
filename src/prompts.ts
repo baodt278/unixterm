@@ -4,7 +4,7 @@ import { h } from "./dom";
 import { tr } from "./i18n";
 import { check, field, modal } from "./ui";
 
-/** Trả lời các câu hỏi của backend khi đăng nhập: host key, mật khẩu, passphrase, OTP. */
+/** Answers what the Rust side asks while logging in: host key, password, passphrase, one-time code. */
 export function answerPrompts() {
   const open = new Map<number, () => void>();
   void listen<{ id: number }>("prompt-cancel", ({ payload }) => open.get(payload.id)?.());

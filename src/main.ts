@@ -7,6 +7,7 @@ import { h, icon, type IconName } from "./dom";
 import { live, tr, type Text } from "./i18n";
 import { macroList } from "./macros";
 import { answerPrompts } from "./prompts";
+import { FONT_SAMPLE } from "./sample";
 import { importMenu, importSessions, label, newSession, editSession, parseTarget, saveSession, sessionTree } from "./sessions";
 import { changed, flush, loadStore, onChange, store } from "./store";
 import "./style.css";
@@ -19,7 +20,7 @@ import { check, confirmBox, field, menu, modal, toast } from "./ui";
 
 const tabs: Tab[] = [];
 let active: Tab | null = null;
-/** Chế độ gõ một nơi, nhiều phiên cùng nhận. */
+/** MultiExec: type in one session, several receive it. */
 let multi = false;
 let sideView: "sessions" | "sftp" | "macros" = "sessions";
 
@@ -31,7 +32,7 @@ async function start() {
 
   const tree = sessionTree(connect);
 
-  // ---- Thanh công cụ ----
+  // ---- Toolbar ----
   const big = (name: IconName, text: Text, title: Text, run: (e: MouseEvent) => void) =>
     h("button", { class: "big", title, onclick: run }, icon(name, 26), h("span", {}, text));
   const drag = (tag: "span" | "div", cls: string) => h(tag, { class: cls, "data-drag": "" });
@@ -55,7 +56,7 @@ async function start() {
     windowButtons(),
   );
 
-  // ---- Kết nối nhanh + tab ----
+  // ---- Quick connect and tabs ----
   const quick = h("input", { placeholder: live("Quick connect: user@host:22", "Kết nối nhanh: user@host:22"), spellcheck: false, "aria-label": live("Quick connect", "Kết nối nhanh") });
   quick.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !quick.value.trim()) return;
@@ -68,7 +69,7 @@ async function start() {
   const strip = h("div", { class: "tabs", role: "tablist" });
   strip.addEventListener("wheel", (e) => (strip.scrollLeft += e.deltaY || e.deltaX), { passive: true });
 
-  // ---- Thanh bên ----
+  // ---- Sidebar ----
   const railButton = (view: typeof sideView, text: Text, name: IconName) =>
     h("button", { onclick: () => ((sideView = view), paint()) }, h("span", {}, text), icon(name, 16));
   const rail = { sessions: railButton("sessions", live("Sessions", "Phiên"), "ssh"), sftp: railButton("sftp", "SFTP", "sftp"), macros: railButton("macros", live("Macros", "Lệnh mẫu"), "macro") };
@@ -88,7 +89,7 @@ async function start() {
     splitter.addEventListener("lostpointercapture", () => (splitter.removeEventListener("pointermove", move), changed()), { once: true });
   });
 
-  // ---- Trang chủ ----
+  // ---- Home ----
   const recent = h("div", { class: "cards" });
   const home = h(
     "div",
@@ -121,7 +122,7 @@ async function start() {
     h("div", { class: "work" }, sidebar, splitter, h("div", { class: "center" }, updateBar, multiBar, pages, dock)),
   );
 
-  // ---- Vẽ lại ----
+  // ---- Redraw ----
   function paintRecent() {
     const list = store.sessions
       .filter((s) => s.lastUsed)
@@ -194,7 +195,7 @@ async function start() {
     multiButton.classList.toggle("on", multi);
   }
 
-  /** Bình thường chỉ hiện tab đang chọn; MultiExec xếp mọi phiên SSH thành lưới. */
+  /** Normally only the chosen tab shows. MultiExec lays out every SSH session in a grid. */
   function layout() {
     const ssh = sshTabs();
     if (!ssh.length) multi = false;
@@ -207,7 +208,7 @@ async function start() {
     const cols = Math.ceil(Math.sqrt(ssh.length));
     pages.classList.toggle("multi", grid);
     pages.style.setProperty("--cols", String(cols));
-    // Hàng cuối còn thiếu ô thì kéo ô cuối cho kín chỗ.
+    // When the last row is not full, stretch its last cell to fill it.
     if (grid) ssh[ssh.length - 1].el.style.gridColumn = `span ${cols - ((ssh.length - 1) % cols)}`;
     multiBar.hidden = !grid;
   }
@@ -224,7 +225,7 @@ async function start() {
     layout();
     if (t?.side && sideView !== "macros") sideView = "sftp";
     paint();
-    // Chờ nhả chuột xong mới lấy focus, nếu không cú nhấp sẽ giành lại.
+    // Take the focus only after the mouse button is up, or the click takes it back.
     setTimeout(() => active === t && t?.focus());
   }
 
@@ -289,12 +290,12 @@ async function start() {
     paintRecent();
     paint();
   });
-  // Kiểu "Auto" đổi theo hệ thống ngay khi đang chạy.
+  // "Follow system" follows the system while the app is running.
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => store.settings.theme === "auto" && changed());
   paintRecent();
   paint();
 
-  // ---- Phím tắt toàn cục (bắt trước terminal) ----
+  // ---- Shortcuts everywhere (caught before the terminal gets them) ----
   addEventListener(
     "keydown",
     (e) => {
@@ -332,7 +333,7 @@ async function start() {
 
   setTimeout(() => void checkUpdates(false), 3000);
 
-  // ---- Kéo thả file từ trình quản lý file ----
+  // ---- Files dropped from the file manager ----
   void getCurrentWebview().onDragDropEvent(({ payload }) => {
     const on = payload.type === "enter" || payload.type === "over";
     document.body.classList.toggle("dropping", on && active?.state === "open");
@@ -355,7 +356,7 @@ async function start() {
   });
 }
 
-/** Cửa sổ không có thanh tiêu đề của hệ thống nên tự vẽ ba nút này. */
+/** The window has no title bar of the system, so it draws its own three buttons and moves itself. */
 function windowButtons() {
   const win = getCurrentWindow();
   const button = (name: IconName, title: Text, run: () => void) => h("button", { class: `win ${name}`, title, onclick: run }, icon(name, 16));
@@ -366,8 +367,8 @@ function windowButtons() {
     document.body.classList.toggle("floating", !full);
   };
   void win.onResized(() => void sync());
-  // Không dùng data-tauri-drag-region: nó giao chuột cho trình quản lý cửa sổ ngay khi nhấn,
-  // nên trên Linux cú nhấp thứ hai không bao giờ tới đây. Chỉ kéo khi chuột đã nhích đi.
+  // Not data-tauri-drag-region: it hands the mouse to the window manager on the first press, so on Linux
+  // a second click never arrives here. Start moving only once the mouse has really moved.
   let from: { x: number; y: number } | null = null;
   const onDrag = (e: Event) => (e.target as Element).hasAttribute("data-drag");
   addEventListener("mousedown", (e) => (from = e.button === 0 && onDrag(e) ? { x: e.screenX, y: e.screenY } : null));
@@ -378,7 +379,7 @@ function windowButtons() {
     void win.startDragging();
   });
   addEventListener("dblclick", (e) => onDrag(e) && void win.toggleMaximize());
-  // Phòng khi trình quản lý cửa sổ bỏ qua "maximized" lúc tạo cửa sổ.
+  // Some window managers ignore "maximized" when the window is made.
   void win.isMaximized().then((m) => (m ? undefined : win.maximize())).then(sync);
   return h(
     "div",
@@ -399,7 +400,7 @@ async function openSettings() {
   const lang = h("select", {}, h("option", { value: "en" }, "English"), h("option", { value: "vi" }, "Tiếng Việt"));
   lang.value = s.lang;
   const size = h("input", { type: "number", min: "8", max: "40", value: String(s.fontSize), required: true });
-  // Không lấy được danh sách thì vẫn mở Cài đặt với lựa chọn mặc định và giá trị đang dùng.
+  // Without the lists, Settings still opens with the defaults and the values in use.
   const none: Awaited<ReturnType<typeof api.settingChoices>> = { fonts: [], editors: [], defaultEditor: null };
   const choices = await api.settingChoices().catch(() => none);
   const option = (value: string, text: string) => h("option", { value }, text);
@@ -407,7 +408,7 @@ async function openSettings() {
   const fonts = s.fontFamily && !choices.fonts.includes(s.fontFamily) ? [s.fontFamily, ...choices.fonts] : choices.fonts;
   const font = h("select", { onchange: () => preview() }, option("", tr("Default", "Mặc định")), ...fonts.map((f) => option(f, f)));
   font.value = s.fontFamily;
-  const sample = h("code", { class: "font-sample" }, "ls -la 0O 1lI Việt");
+  const sample = h("code", { class: "font-sample" }, FONT_SAMPLE);
   const preview = () => {
     sample.style.fontFamily = fontFamily(font.value);
     sample.style.fontSize = `${Math.min(40, Number(size.value) || s.fontSize)}px`;

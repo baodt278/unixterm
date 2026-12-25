@@ -1,5 +1,6 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, type Hop, type Imported, type Session } from "./api";
+import { readTarget } from "./core";
 import { h, icon } from "./dom";
 import { live, tr } from "./i18n";
 import { changed, onChange, store } from "./store";
@@ -20,33 +21,15 @@ export const newSession = (part: Partial<Session> = {}): Session => ({
 
 export const label = (s: Session) => s.name || (s.user ? `${s.user}@${s.host}` : s.host);
 
-/** Hiểu "user@host", "host:2222", "ssh -p 2222 user@host", "[::1]:22". */
+/** An unsaved session from an address typed by hand; null when it makes no sense. */
 export function parseTarget(text: string): Session | null {
-  const words = text.trim().replace(/^(ssh|sftp):\/\//, "").split(/\s+/);
-  const kind = words[0] === "sftp" ? "sftp" : "ssh";
-  if (/^(ssh|sftp)$/.test(words[0])) words.shift();
-  let port = 22;
-  let user = "";
-  let target = "";
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i];
-    if (/^-[pP]/.test(w)) port = Number(w.slice(2) || words[++i]);
-    else if (w === "-l") user = words[++i] ?? "";
-    else if (w.startsWith("-") || target) return null;
-    else target = w;
-  }
-  const at = target.lastIndexOf("@");
-  if (at >= 0) user = target.slice(0, at);
-  let host = target.slice(at + 1).replace(/\/$/, "");
-  const m = /^\[(.+)\](?::(\d+))?$/.exec(host) ?? /^([^:]+):(\d+)$/.exec(host);
-  if (m) [host, port] = [m[1], m[2] ? Number(m[2]) : port];
-  if (!host || !(port > 0 && port < 65536)) return null;
-  return newSession({ kind, host, port, user });
+  const target = readTarget(text);
+  return target && newSession(target);
 }
 
 /**
- * Đổi chuỗi máy trung gian thành các chặng. "a,b" nghĩa là qua a rồi tới b, như ProxyJump của ssh.
- * Tên trùng một phiên đã lưu thì dùng luôn cách đăng nhập của phiên đó.
+ * Turns the text of the jump hosts into hops. "a,b" means through a and then b, like ProxyJump of ssh.
+ * A name that is also a saved session logs in the way that session does.
  */
 export function resolveJump(text = "", seen: string[] = []): Hop | null {
   let via: Hop | null = null;
@@ -184,7 +167,7 @@ const importBackup = () =>
     try {
       data = JSON.parse(await api.readText(path));
     } catch {
-      /* báo chung ở dưới */
+      /* the message below covers this too */
     }
     if (!data?.unixterm || !Array.isArray(data.sessions)) throw tr("This is not a UnixTerm export.", "Đây không phải file xuất từ UnixTerm.");
     const merge = <T extends { id: string }>(old: T[], more: T[] = []) => [...old, ...more.filter((x) => !old.some((y) => y.id === x.id))];
@@ -212,7 +195,7 @@ export function saveSession(s: Session) {
   changed();
 }
 
-/** Cây phiên ở thanh bên. */
+/** The tree of sessions in the sidebar. */
 export function sessionTree(connect: (s: Session) => void) {
   const search = h("input", { type: "search", placeholder: live("Search sessions…", "Tìm phiên…"), oninput: () => draw() });
   const tree = h("div", { class: "tree" });
@@ -301,7 +284,7 @@ export function sessionTree(connect: (s: Session) => void) {
         class: `node${deep ? " deep" : ""}${s.id === selected ? " selected" : ""}`,
         title: `${s.user ? `${s.user}@` : ""}${s.host}:${s.port}\n${tr("Double-click to connect", "Nhấp đúp để kết nối")}`,
         onmousedown: (e: Event) => {
-          // Không vẽ lại cây ở đây: thay phần tử giữa hai lần nhấn làm mất sự kiện nhấp đúp.
+          // Do not redraw the tree here: replacing the element between two clicks loses the double click.
           selected = s.id;
           tree.querySelector(".selected")?.classList.remove("selected");
           (e.currentTarget as Element).classList.add("selected");
@@ -311,12 +294,12 @@ export function sessionTree(connect: (s: Session) => void) {
       },
       icon(s.kind, 18),
       h("span", {}, label(s)),
-      // Phiên không đặt tên thì nhãn đã là địa chỉ, khỏi lặp lại.
+      // A session without a name already shows its address as the label.
       s.name && h("small", { class: "address" }, s.port === 22 ? s.host : `${s.host}:${s.port}`),
     );
 
   const toggle = (f: string) => {
-    // Đang tìm thì thư mục luôn mở; bấm vào không đổi trạng thái đã lưu.
+    // Folders are always open during a search, and a click then does not change what is saved.
     if (search.value.trim()) return;
     const old = store.settings.collapsed;
     store.settings.collapsed = old.includes(f) ? old.filter((x) => x !== f) : [...old, f];

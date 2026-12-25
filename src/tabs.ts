@@ -6,7 +6,8 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import { api, type Session, type Stats } from "./api";
-import { formatSize, h, icon } from "./dom";
+import { formatSize, TERMINAL_REPLY } from "./core";
+import { h, icon } from "./dom";
 import { FilePane, join } from "./filepane";
 import { live, tr, type Text } from "./i18n";
 import { label, resolveJump } from "./sessions";
@@ -38,7 +39,7 @@ const COLORS = {
   brightCyan: "#8ff0f0",
   brightWhite: "#ffffff",
 };
-/** Nền trong suốt vì màu và độ mờ do khung ngoài vẽ; vẫn giữ đúng mã màu cho chữ đảo màu. */
+/** The background is transparent because the frame around it draws the colour and the opacity. The colour itself stays right, for inverted text. */
 const terminalTheme = () => {
   const background = getComputedStyle(document.documentElement).getPropertyValue("--term-c").trim();
   return { ...COLORS, background: `${background}00`, cursorAccent: background };
@@ -46,22 +47,16 @@ const terminalTheme = () => {
 export const fontFamily = (name = store.settings.fontFamily) =>
   `${name ? `"${name}", ` : ""}"Ubuntu Sans Mono", "Ubuntu Mono", "DejaVu Sans Mono", monospace`;
 
-/**
- * Thứ xterm tự trả lời server (vị trí con trỏ, loại terminal, màu, focus) hoặc toạ độ chuột.
- * Chúng cũng đi qua onData nhưng chỉ có nghĩa với đúng phiên đã hỏi, không được phát cho phiên khác.
- */
-const TERMINAL_REPLY = /^\x1b(?:\[[?>]?[\d;]*(?:[cnRt]|\$y)|\[[IO]$|\[<|\[M|\]|P)/;
-
-/** Phần chung của tab SSH và SFTP: vòng đời kết nối. */
+/** What SSH and SFTP tabs share: the life of a connection. */
 export abstract class Tab {
   readonly el = h("div", { class: "page" });
   state: State = "closed";
-  /** Đổi sau mỗi lần kết nối, để sự kiện trễ của kết nối cũ không ảnh hưởng kết nối mới. */
+  /** New for every connection, so that late events of the old one do not touch the new one. */
   conn = "";
   onState = () => {};
   onClose = () => {};
   abstract readonly pane: FilePane;
-  /** Khung file đặt ở thanh bên (chỉ tab SSH có). */
+  /** The file pane in the sidebar (SSH tabs only). */
   readonly side: HTMLElement | null = null;
 
   constructor(public session: Session) {}
@@ -111,7 +106,7 @@ export abstract class Tab {
     this.el.remove();
   }
 
-  /** Tải file từ máy lên thư mục đang mở, hỏi trước nếu trùng tên. */
+  /** Uploads files to the open folder, asking first when a name is taken. */
   async uploadPaths(paths: string[]) {
     const where = this.where();
     if (!where || !paths.length) return;
@@ -141,9 +136,9 @@ export class SshTab extends Tab {
   private outbox = "";
   private sending = false;
   private unacked = 0;
-  /** Server đã gửi gì đó cho lần kết nối này chưa. */
+  /** Whether the server has sent anything on this connection. */
   private heard = false;
-  /** Các phiên cùng nhận những gì gõ ở đây (chế độ MultiExec); rỗng = chỉ mình phiên này. */
+  /** The sessions that also receive what is typed here (MultiExec). Empty: only this one. */
   peers: () => SshTab[] = () => [];
   onInclude = () => {};
   private include = h("input", { type: "checkbox", checked: true });
@@ -230,7 +225,7 @@ export class SshTab extends Tab {
       const text = this.term.getSelection();
       if (text) void api.clipboardWrite(text, !store.settings.copyOnSelect);
     });
-    // Bắt trước xterm để chuột phải là dán, giống MobaXterm; Shift + chuột phải mở menu.
+    // Caught before xterm, so that a right click pastes, as in MobaXterm. Shift + right click opens the menu.
     screen.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -253,7 +248,7 @@ export class SshTab extends Tab {
     this.include.checked = on;
   }
 
-  /** Vẽ lại thanh tiêu đề của ô trong lưới MultiExec. */
+  /** Redraws the title of this cell in the MultiExec grid. */
   paintHead(text: string, active: boolean) {
     this.headText.textContent = text;
     this.headDot.className = `dot ${this.state}`;
@@ -288,7 +283,7 @@ export class SshTab extends Tab {
   protected onData(d: Uint8Array, conn: string) {
     this.heard = true;
     this.term.write(d, () => {
-      // Báo lại phần đã vẽ để backend biết khi nào nên đọc tiếp từ server.
+      // Report what has been drawn, so that the Rust side knows when to read on from the server.
       this.unacked += d.length;
       if (this.unacked < 32768 || conn !== this.conn) return;
       void api.termAck(conn, this.unacked);
@@ -310,14 +305,14 @@ export class SshTab extends Tab {
   }
 
   protected onOpen() {
-    // Dấu nhắc lệnh có thể tới trước; in thêm lúc đó sẽ chen vào giữa dòng của shell.
+    // The shell prompt may have come first. Printing now would land in the middle of its line.
     if (!this.heard) this.info(tr("Connected.\n", "Đã kết nối.\n"), 32);
     void api.termResize(this.conn, this.term.cols, this.term.rows);
     void this.pane.go(".", true).then(() => this.startFollow());
     if (store.settings.monitor) api.monitor(this.conn).catch(() => {});
   }
 
-  /** Thanh số liệu server dưới terminal; null = ẩn đi. */
+  /** The bar with the server's numbers below the terminal. null hides it. */
   showStats(s: Stats | null) {
     const on = !!s && store.settings.monitor;
     this.statBar.hidden = !on;
@@ -339,7 +334,7 @@ export class SshTab extends Tab {
     );
   }
 
-  /** Gõ một lệnh mẫu vào phiên này (và các phiên MultiExec cùng nhận). */
+  /** Types a macro into this session (and those receiving through MultiExec). */
   run(text: string, enter: boolean) {
     if (this.state !== "open") return toast(tr("This session is not connected.", "Phiên này chưa kết nối."), "error");
     this.input(text.replace(/\r?\n/g, "\r").replace(/\r+$/, "") + (enter ? "\r" : ""));
@@ -355,11 +350,11 @@ export class SshTab extends Tab {
     this.info(tr("\nSession stopped.\n  • Press R to reconnect\n  • Press S to save the terminal output to a file\n  • Press Enter to close the tab", "\nPhiên đã dừng.\n  • Nhấn R để kết nối lại\n  • Nhấn S để lưu nội dung terminal ra file\n  • Nhấn Enter để đóng tab"), 33);
   }
 
-  /** Shell đã thoát hoặc mất mạng. */
+  /** The shell has ended or the network is gone. */
   onClosed(exit: number | null) {
     if (this.state !== "open") return;
     this.set("closed");
-    // Đợi vẽ hết dữ liệu còn lại rồi mới biết shell có chết giữa vim/less hay không.
+    // Only after the remaining data is drawn can we tell whether the shell died inside vim or less.
     this.term.write("", () => {
       const leaveAlternate = this.term.buffer.active.type === "alternate" ? "\x1b[?1049l" : "";
       this.term.write(`${leaveAlternate}\x1b[?25h\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?2004l\r\n`);
@@ -373,7 +368,7 @@ export class SshTab extends Tab {
 
   private startFollow() {
     const where = this.where();
-    // Server không phải Linux hoặc cấm exec thì thôi, không cần làm phiền người dùng.
+    // The server may not be Linux or may forbid exec. No need to bother the user with that.
     if (where && this.follow.checked) api.follow(where).catch(() => {});
   }
 
@@ -381,7 +376,7 @@ export class SshTab extends Tab {
     if (this.follow.checked && path !== this.pane.cwd) void this.pane.go(path);
   }
 
-  /** Dữ liệu từ phiên khác: shell không bật bracketed paste sẽ hiện mã bọc thành rác, nên gỡ đi. */
+  /** Data from another session. A shell without bracketed paste would show the wrapping codes as garbage, so they are removed. */
   private receive(data: string) {
     this.outbox += this.term.modes.bracketedPasteMode ? data : data.replace(/\x1b\[20[01]~/g, "");
     void this.pump();
@@ -400,7 +395,7 @@ export class SshTab extends Tab {
     }
   }
 
-  /** Gửi lần lượt: hai lời gọi song song có thể tới sai thứ tự và đảo chữ. */
+  /** Sends one piece after another: two calls at once may arrive in the wrong order and mix up the letters. */
   private async pump() {
     if (this.sending) return;
     this.sending = true;
@@ -421,7 +416,7 @@ export class SshTab extends Tab {
     const text = await api.clipboardRead();
     if (!text || this.state !== "open") return;
     const lines = text.trimEnd().split("\n").length;
-    // Shell có bracketed paste sẽ không tự chạy; còn lại thì mỗi dòng là một lệnh chạy ngay.
+    // A shell with bracketed paste does not run the text by itself. In any other, each line runs at once.
     const targets = [this, ...this.peers()];
     if (lines > 1 && targets.some((t) => !t.term.modes.bracketedPasteMode)) {
       const preview = text.length > 600 ? `${text.slice(0, 600)}…` : text;
@@ -593,7 +588,7 @@ export class SftpTab extends Tab {
   }
 }
 
-/** Nối sự kiện từ backend tới đúng tab. */
+/** Brings each event from the Rust side to the right tab. */
 export function routeEvents(tabs: () => Tab[]) {
   const find = (conn: string) => tabs().find((t) => t.conn === conn);
   void listen<{ conn: string; exit: number | null }>("closed", ({ payload: p }) => {

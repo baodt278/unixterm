@@ -1,16 +1,16 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api } from "./api";
-import { formatSize, h, icon } from "./dom";
+import { api, type Update } from "./api";
+import { formatSize, isUpdateCheckDue } from "./core";
+import { h, icon } from "./dom";
 import { live, tr } from "./i18n";
 import { changed, flush, store } from "./store";
 import { toast } from "./ui";
 
-const DAY = 24 * 3600 * 1000;
-/** Thanh báo bản mới, nằm dưới hàng tab. Không bao giờ tự cài khi chưa bấm. */
+/** Tells about a new version, below the tabs. Nothing is ever installed without a click. */
 export const updateBar = h("div", { class: "update-bar", hidden: true });
 
 export async function checkUpdates(manual: boolean) {
-  if (!manual && (!store.settings.autoUpdate || Date.now() - store.settings.lastUpdateCheck < DAY)) return;
+  if (!manual && !(store.settings.autoUpdate && isUpdateCheckDue(store.settings.lastUpdateCheck, Date.now()))) return;
   try {
     const found = await api.updateCheck();
     store.settings.lastUpdateCheck = Date.now();
@@ -18,12 +18,12 @@ export async function checkUpdates(manual: boolean) {
     if (found) show(found);
     else if (manual) toast(tr(`UnixTerm ${store.env.version} is the latest version.`, `UnixTerm ${store.env.version} là bản mới nhất.`));
   } catch (e) {
-    // Kiểm tra ngầm mà lỗi mạng thì thôi, lần mở sau thử lại.
+    // No network during a silent check is fine, the next start tries again.
     if (manual) toast(String(e), "error");
   }
 }
 
-function show(u: { version: string; page: string; size: number }) {
+function show(u: Update) {
   const text = h("b", {}, live(`UnixTerm ${u.version} is available`, `Đã có UnixTerm ${u.version}`));
   const go = h("button", {}, live(`Update (${formatSize(u.size)})`, `Cập nhật (${formatSize(u.size)})`));
   go.onclick = async () => {

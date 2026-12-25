@@ -1,11 +1,12 @@
 import { api, type Entry, type Where } from "./api";
-import { formatSize, formatTime, h, icon, type IconName } from "./dom";
+import { formatSize, formatTime } from "./core";
+import { h, icon, type IconName } from "./dom";
 import { live, tr, type Text } from "./i18n";
 import { changed, store } from "./store";
 import { askText, attempt, confirmBox, field, menu, modal, toast, type MenuItem } from "./ui";
 
 const ROW = 24;
-/** Loại file mở bằng ứng dụng mặc định; còn lại mở bằng trình soạn thảo. */
+/** These kinds of file open in their default application, all others in the text editor. */
 const MEDIA =
   /\.(png|jpe?g|gif|webp|svg|bmp|ico|pdf|docx?|xlsx?|pptx?|od[tsp]|mp[34]|mkv|avi|mov|webm|wav|flac|ogg|zip|tar|t?gz|bz2|xz|zst|7z|rar|deb|rpm|iso|jar)$/i;
 
@@ -13,17 +14,17 @@ export const join = (dir: string, name: string) => `${dir.replace(/\/+$/, "")}/$
 export const parent = (path: string) => path.replace(/\/[^/]*\/*$/, "") || "/";
 const byName = new Intl.Collator("vi", { numeric: true, sensitivity: "base" }).compare;
 
-/** Chỉ hiện tooltip khi tên bị cắt, để tooltip không che menu chuột phải. */
+/** A tooltip only for names that are cut off, so that it does not cover the right-click menu. */
 function showFullName(e: Event) {
   const name = (e.currentTarget as Element).querySelector<HTMLElement>(".col-name > span:last-child")!;
   name.title = name.scrollWidth > name.clientWidth ? name.textContent! : "";
 }
 
 export interface PaneOptions {
-  /** Kết nối hiện tại; undefined = chưa kết nối. */
+  /** The current connection; undefined while not connected. */
   where: () => Where | undefined;
   buttons?: { icon: IconName; title: Text; run: () => void }[];
-  /** Nhấp đúp vào file. Mặc định: mở để sửa. */
+  /** Double click on a file. By default it opens for editing. */
   activate?: (e: Entry) => void;
   menu?: (selected: string[]) => MenuItem[];
 }
@@ -93,7 +94,7 @@ export class FilePane {
     return this.view.filter((e) => this.selected.has(e.name)).map((e) => join(this.cwd, e.name));
   }
 
-  /** Mở thư mục. Bấm nhanh liên tiếp thì chỉ kết quả của lần cuối được dùng. */
+  /** Opens a folder. After several quick clicks only the last answer counts. */
   async go(path: string, resolve = false, select?: string) {
     const where = this.o.where();
     if (where === undefined) return;
@@ -152,7 +153,7 @@ export class FilePane {
     this.draw();
   }
 
-  /** Chỉ dựng các dòng đang nhìn thấy, để thư mục hàng chục nghìn file vẫn mượt. */
+  /** Builds only the rows in view, so that a folder with tens of thousands of files stays smooth. */
   private draw() {
     const first = Math.max(0, Math.floor(this.body.scrollTop / ROW) - 4);
     const last = Math.min(this.view.length, first + Math.ceil(this.body.clientHeight / ROW) + 8);
@@ -173,8 +174,8 @@ export class FilePane {
   }
 
   /**
-   * Tô dòng đang chọn trên các dòng sẵn có. Nhấp chuột chỉ gọi hàm này chứ không dựng lại,
-   * vì thay phần tử giữa hai lần nhấn làm mất sự kiện nhấp đúp.
+   * Marks the selected rows on the elements already there. A click calls only this and rebuilds nothing,
+   * because replacing an element between two clicks loses the double click.
    */
   private mark() {
     for (const row of this.space.children as HTMLCollectionOf<HTMLElement>) {
@@ -265,7 +266,7 @@ export class FilePane {
       this.selected = new Set(this.view.map((x) => x.name));
       this.draw();
     } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey) {
-      // Gõ chữ để nhảy tới file.
+      // Type letters to jump to a file.
       this.typed = (e.timeStamp - this.typedAt < 800 ? this.typed : "") + e.key.toLowerCase();
       this.typedAt = e.timeStamp;
       const i = this.view.findIndex((x) => x.name.toLowerCase().startsWith(this.typed));

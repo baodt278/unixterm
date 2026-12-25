@@ -7,7 +7,7 @@ const defaults = {
   lang: "en" as Lang,
   look: "classic" as Look,
   theme: "light" as "auto" | "light" | "dark",
-  /** Phần trăm; dưới 100 thì nhìn xuyên thấy màn hình phía sau. */
+  /** Percent. Below 100 the desktop shows through. */
   opacity: 100,
   fontSize: 15,
   fontFamily: "",
@@ -18,7 +18,7 @@ const defaults = {
   showHidden: true,
   sidebar: true,
   sidebarWidth: 380,
-  /** Các thư mục phiên đang đóng. */
+  /** The session folders that are closed. */
   collapsed: [] as string[],
   editor: "",
   downloadDir: "",
@@ -57,7 +57,7 @@ function applyLang() {
 
 let timer = 0;
 let pending = false;
-/** Báo giao diện vẽ lại ngay, còn ghi đĩa thì gộp các thay đổi liên tiếp. */
+/** Redraws at once; writing to disk waits so that quick changes are saved together. */
 export function changed() {
   applyLang();
   listeners.forEach((f) => f());

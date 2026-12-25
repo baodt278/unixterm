@@ -16,7 +16,7 @@ async function editMacro(m: Macro, isNew: boolean): Promise<Macro | null> {
   });
 }
 
-/** Danh sách lệnh mẫu ở thanh bên; nhấp đúp là gõ vào phiên đang mở (và các phiên MultiExec). */
+/** The macros in the sidebar. A double click types one into the open session (and those in MultiExec). */
 export function macroList(run: (m: Macro) => void) {
   const list = h("div", { class: "tree", tabIndex: 0 });
 

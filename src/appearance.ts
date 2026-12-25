@@ -12,9 +12,9 @@ const looks: [Look, string, () => string][] = [
   ["claude", "Claude", () => tr("Warm and quiet", "Tông ấm, tối giản")],
   ["glass", "Glass", () => tr("See-through panels", "Kính trong suốt")],
 ];
-/** Glass chỉ có ý nghĩa khi cửa sổ trong suốt, nên chọn nó là tự hạ độ đục. */
+/** Glass only makes sense on a see-through window, so choosing it lowers the opacity. */
 const GLASS_OPACITY = 80;
-/** Mỗi lần bấm mũi tên đổi 5%. */
+/** One press of an arrow key. */
 const STEP = 5;
 const snap = (n: number) => Math.max(50, Math.min(100, Math.round(n / STEP) * STEP));
 
@@ -32,10 +32,7 @@ export function applyAppearance() {
   root.toggleAttribute("data-translucent", store.settings.opacity < 100);
 }
 
-/**
- * Phần giao diện trong hộp Cài đặt. Bấm là thấy ngay trên cửa sổ thật;
- * gọi `restore` khi người dùng huỷ để trả lại như cũ.
- */
+/** The look part of the settings. Every click shows on the real window at once; call `restore` when the user cancels. */
 export function appearanceFields() {
   const s = store.settings;
   const before = { look: s.look, theme: s.theme, opacity: s.opacity };
@@ -45,7 +42,7 @@ export function appearanceFields() {
     h(
       "button",
       { type: "button", class: "look", title: note(), onclick: () => pick(look) },
-      // Mẫu thu nhỏ dùng chính các biến màu của kiểu đó.
+      // The small sample uses the colours of that very look.
       h("div", { class: "swatch", "data-look": look }, h("i", { class: "sw-bar" }), h("i", { class: "sw-side" }), h("i", { class: "sw-term" }, "$ _")),
       h("b", {}, name),
     ),
@@ -73,13 +70,13 @@ export function appearanceFields() {
   };
   const show = () => (paint(), changed());
   opacity.addEventListener("input", () => {
-    // Đang gõ dở ("8" của "80") thì chưa áp dụng.
+    // Still typing (the 8 of 80): wait.
     const n = Number(opacity.value);
     if (n < 50 || n > 100) return;
     s.opacity = n;
     applyAppearance();
   });
-  // Gõ tay số lẻ hoặc ngoài khoảng thì đưa về mức gần nhất.
+  // Any other number typed by hand goes to the nearest step.
   opacity.addEventListener("change", () => {
     s.opacity = snap(Number(opacity.value) || before.opacity);
     show();

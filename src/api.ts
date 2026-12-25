@@ -11,7 +11,7 @@ export interface Session {
   auth: "auto" | "password" | "key";
   keyPath: string;
   lastUsed?: number;
-  /** Máy trung gian: "user@host:port", tên phiên đã lưu, hoặc nhiều máy cách nhau bằng dấu phẩy. */
+  /** Jump host: "user@host:port", the name of a saved session, or several of them separated by commas. */
   jump?: string;
   tunnels?: Tunnel[];
 }
@@ -23,7 +23,7 @@ export interface Tunnel {
   listenPort: number;
   targetHost: string;
   targetPort: number;
-  /** Tự bật khi phiên kết nối. */
+  /** Starts by itself when the session connects. */
   enabled: boolean;
 }
 
@@ -34,7 +34,7 @@ export interface Macro {
   enter: boolean;
 }
 
-/** Một chặng kết nối gửi cho backend; `jump` là chặng phải đi qua trước nó. */
+/** One hop of a connection, as sent to Rust; `jump` is the hop to go through before it. */
 export interface Hop extends Pick<Session, "host" | "port" | "user" | "auth" | "keyPath"> {
   shell: boolean;
   cols: number;
@@ -65,7 +65,7 @@ export interface Entry {
   mode: number;
 }
 
-/** null = máy này, chuỗi = mã kết nối SSH. */
+/** null: this computer; a string: the id of an SSH connection. */
 export type Where = string | null;
 
 export interface PromptEvent {
@@ -87,6 +87,13 @@ export interface PromptEvent {
   unreadable?: boolean;
 }
 
+export interface Update {
+  version: string;
+  page: string;
+  size: number;
+}
+
+/** Every call to the Rust side, and nowhere else. tools/check_app.py compares this list with main.rs. */
 export const api = {
   loadConfig: () => invoke<Record<string, unknown>>("load_config"),
   saveConfig: (config: unknown) => invoke<void>("save_config", { config }),
@@ -96,7 +103,7 @@ export const api = {
   importSshConfig: () => invoke<Imported[]>("import_ssh_config"),
   importMobaxterm: (path: string) => invoke<Imported[]>("import_mobaxterm", { path }),
   readText: (path: string) => invoke<string>("read_text", { path }),
-  updateCheck: () => invoke<{ version: string; page: string; size: number } | null>("update_check"),
+  updateCheck: () => invoke<Update | null>("update_check"),
   updateApply: () => invoke<void>("update_apply"),
   relaunch: () => invoke<void>("relaunch"),
   environment: () => invoke<{ version: string; user: string; home: string; downloads: string }>("environment"),

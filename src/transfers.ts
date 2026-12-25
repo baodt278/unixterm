@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
-import { formatSize, h, icon } from "./dom";
+import { formatSize } from "./core";
+import { h, icon } from "./dom";
 import { live, tr } from "./i18n";
 import { toast } from "./ui";
 
@@ -47,7 +48,7 @@ listen<{ id: string; done: number; total: number }>("transfer", ({ payload: p })
   r.info.textContent = `${formatSize(p.done)} / ${formatSize(p.total)} · ${formatSize(p.done / seconds)}/s`;
 });
 
-/** Chạy một lượt truyền file và hiển thị tiến độ. Trả về true nếu xong trọn vẹn. */
+/** Runs one transfer and shows its progress. True when everything arrived. */
 async function run(label: string, up: boolean, start: (id: string) => Promise<void>) {
   const id = crypto.randomUUID();
   let cancelled = false;
@@ -75,7 +76,7 @@ async function run(label: string, up: boolean, start: (id: string) => Promise<vo
   row.running = false;
   button.onclick = () => (el.remove(), rows.delete(id), rows.size || (dock.hidden = true));
   button.title = tr("Remove from list", "Bỏ khỏi danh sách");
-  // Mọi thứ đều ổn thì tự thu gọn; có lỗi thì để lại cho người dùng đọc.
+  // All went well: tidy up by itself. After an error, leave it for the user to read.
   setTimeout(() => {
     if ([...rows.values()].every((r) => r.el.classList.contains("ok"))) clearDone();
   }, 5000);

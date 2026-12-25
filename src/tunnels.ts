@@ -1,16 +1,10 @@
 import { api, type Tunnel } from "./api";
+import { parseAddress } from "./core";
 import { h, icon } from "./dom";
 import { tr } from "./i18n";
 import { changed, store } from "./store";
 import type { Tab } from "./tabs";
 import { attempt, field, modal, toast } from "./ui";
-
-/** "8080" hoặc "0.0.0.0:8080" hoặc "[::1]:8080". */
-function parseAddress(text: string, fallbackHost: string): [string, number] | null {
-  const m = /^(?:(?:\[(.+)\]|([^:\s]+)):)?(\d{1,5})$/.exec(text.trim());
-  const port = Number(m?.[3]);
-  return m && port > 0 && port < 65536 ? [m[1] ?? m[2] ?? fallbackHost, port] : null;
-}
 
 const kindName = (k: Tunnel["kind"]) =>
   ({ local: tr("Local (-L)", "Local (-L)"), remote: tr("Remote (-R)", "Remote (-R)"), socks: "SOCKS5 (-D)" })[k];
@@ -24,7 +18,7 @@ function describe(t: Tunnel) {
     : tr(`${listen} on the server → ${target} from this computer`, `${listen} trên server → ${target} nhìn từ máy này`);
 }
 
-/** Bật các tunnel đã đánh dấu, gọi khi vừa kết nối xong. */
+/** Starts the tunnels that are ticked. Called right after connecting. */
 export async function startTunnels(conn: string, tunnels: Tunnel[] = []) {
   for (const t of tunnels.filter((x) => x.enabled))
     await api.tunnelStart(conn, t).catch((e) => toast(`Tunnel: ${e}`, "error"));
@@ -114,7 +108,7 @@ export async function openTunnels(tab: Tab) {
     listen.value = target.value = "";
     await save([...(tab.session.tunnels ?? []), t]);
   };
-  // Enter trong form là thêm tunnel, không phải đóng hộp thoại.
+  // Enter in these fields adds the tunnel, it does not close the dialog.
   for (const i of [listen, target])
     i.addEventListener("keydown", (e) => {
       if (e.key === "Enter") (e.preventDefault(), void add());
