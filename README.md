@@ -66,6 +66,8 @@ UnixTerm installs nothing on your servers. Following `cd` and the server stats r
 
 ## Development
 
+Needs Node 22.18 or later, Rust, and these libraries:
+
 ```bash
 sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev
 npm install
@@ -73,12 +75,10 @@ npm run tauri dev      # run with hot reload
 npm run tauri build    # build the .deb
 ```
 
-Tests, including the ones that need a real SSH server:
-
 ```bash
-docker build -t unixterm-sshd tests/sshd
-docker run -d --rm -p 127.0.0.1:2299:22 unixterm-sshd
-UNIXTERM_TEST_PORT=2299 cargo test --manifest-path src-tauri/Cargo.toml -- --include-ignored
+./check.sh             # every check, the same one GitHub runs
+./check.sh --ssh       # the tests that need a real SSH server, run in Docker
+./check.sh --audit     # known holes in libraries
 ```
 
 | File | Purpose |
@@ -92,7 +92,16 @@ UNIXTERM_TEST_PORT=2299 cargo test --manifest-path src-tauri/Cargo.toml -- --inc
 | `src/tabs.ts`, `src/filepane.ts` | Terminal and SFTP tabs, file list |
 | `src/appearance.ts`, `src/looks.css` | The five looks |
 
-To release, bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, then push a tag such as `v0.4.0`. GitHub Actions builds both packages and attaches them to the release.
+Before changing anything, read these (in Vietnamese):
+
+- [Requirements](docs/REQUIREMENTS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Code style](docs/CODE_STYLE.md)
+- [Design](docs/DESIGN.md)
+- [Testing](docs/TESTING.md)
+- [Releasing](docs/RELEASING.md)
+- [Lessons](docs/LESSONS.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 

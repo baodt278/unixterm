@@ -50,7 +50,35 @@ UnixTerm không cài gì lên server. Việc theo lệnh `cd` và lấy số li�
 - Chỉ chạy trên Linux. Gói `arm64` được build và kiểm thử tự động, chưa thử trên máy ARM thật.
 - Mã một lần, ssh-agent và khoá `.ppk` đã làm nhưng chưa thử nhiều ngoài thực tế. Gặp lỗi thì mở issue giúp mình.
 
-Phím tắt, cách build và cấu trúc mã nguồn: xem [README tiếng Anh](README.md#shortcuts).
+Phím tắt: bấm **Trợ giúp** trong ứng dụng, hoặc xem [README tiếng Anh](README.md#shortcuts).
+
+## Phát triển
+
+Cần Node 22.18 trở lên, Rust, và các thư viện dưới đây:
+
+```bash
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev
+npm install
+npm run tauri dev      # chạy thử, sửa mã là thấy ngay
+npm run tauri build    # đóng gói .deb
+```
+
+```bash
+./check.sh             # mọi kiểm tra, GitHub chạy đúng lệnh này
+./check.sh --ssh       # các test cần một SSH server thật, chạy trong Docker
+./check.sh --audit     # tìm lỗ hổng thư viện
+```
+
+Trước khi sửa mã, đọc:
+
+- [Yêu cầu](docs/REQUIREMENTS.md)
+- [Kiến trúc](docs/ARCHITECTURE.md)
+- [Chuẩn code](docs/CODE_STYLE.md)
+- [Ngôn ngữ thiết kế](docs/DESIGN.md)
+- [Kiểm thử](docs/TESTING.md)
+- [Phát hành](docs/RELEASING.md)
+- [Bài học](docs/LESSONS.md)
+- [Nhật ký thay đổi](CHANGELOG.md)
 
 ## Giấy phép
 
