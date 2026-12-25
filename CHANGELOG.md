@@ -2,6 +2,12 @@
 
 Mỗi dòng nói người dùng được gì, kèm mã yêu cầu. Bản mới nhất nằm trên cùng.
 
+## 0.4.6
+
+- Gõ `sftp://user@host` ở ô kết nối nhanh thì mở SFTP, không còn mở nhầm SSH (R02).
+- App vẫn tìm bản mới khi đồng hồ máy từng bị chỉnh lùi (R24).
+- Bên trong: dọn mã, thêm test và tài liệu.
+
 ## 0.4.5
 
 - Thư mục phiên đang đóng hay mở thì lần sau vẫn vậy (R05).

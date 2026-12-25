@@ -22,12 +22,13 @@ export function formatTime(seconds: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** Once a day. */
-export const isUpdateCheckDue = (lastMs: number, nowMs: number) => nowMs - lastMs >= DAY_MS;
+/** Once a day. A clock that was set back must not stop the checks for good. */
+export const isUpdateCheckDue = (lastMs: number, nowMs: number) => nowMs < lastMs || nowMs - lastMs >= DAY_MS;
 
 /** Understands "user@host", "host:2222", "ssh -p 2222 user@host" and "[::1]:22". */
 export function readTarget(text: string): Pick<Session, "kind" | "host" | "port" | "user"> | null {
-  const words = text.trim().replace(/^(ssh|sftp):\/\//, "").split(/\s+/);
+  // sftp://host says the same as sftp host
+  const words = text.trim().replace(/^(ssh|sftp):\/\//, "$1 ").split(/\s+/);
   const kind = words[0] === "sftp" ? "sftp" : "ssh";
   if (/^(ssh|sftp)$/.test(words[0])) words.shift();
   let port = 22;

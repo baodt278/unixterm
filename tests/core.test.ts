@@ -52,3 +52,14 @@ test("MultiExec passes on keys but not what the terminal answers by itself", () 
   for (const key of ["a", "\r", "\x1b", "\x1b[A", "\x1b[H", "\x1b[15~", "\x1b[1;5C", "\x1b[200~ls\x1b[201~"])
     assert.doesNotMatch(key, TERMINAL_REPLY);
 });
+
+test("sftp:// opens SFTP, ssh:// opens SSH", () => {
+  assert.equal(readTarget("sftp://an@host")?.kind, "sftp");
+  assert.equal(readTarget("ssh://an@host:2200")?.kind, "ssh");
+  assert.equal(readTarget("sftp an@host")?.kind, "sftp");
+});
+
+test("a clock that was set back does not stop the search for updates", () => {
+  const day = 24 * 3600 * 1000;
+  assert.equal(isUpdateCheckDue(5 * day, day), true);
+});
