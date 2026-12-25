@@ -89,7 +89,7 @@ impl Parser {
                     let seconds = at.duration_since(when).as_secs_f64().max(0.001);
                     let total = self.now.total.saturating_sub(old.total);
                     let busy = self.now.busy.saturating_sub(old.busy);
-                    self.stats.cpu = (total > 0).then(|| busy as f64 * 100.0 / total as f64);
+                    self.stats.cpu = (total > 0).then_some(busy as f64 * 100.0 / total as f64);
                     self.stats.rx = Some(self.now.rx.saturating_sub(old.rx) as f64 / seconds);
                     self.stats.tx = Some(self.now.tx.saturating_sub(old.tx) as f64 / seconds);
                 }
