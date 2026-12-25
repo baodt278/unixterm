@@ -1,4 +1,4 @@
-# SSH server để kiểm thử: tài khoản demo/demo123, một trang web ở 127.0.0.1:8000, file big.bin 40 MB.
+# An SSH server for the tests: account demo/demo123, a web page at 127.0.0.1:8000, a 40 MB file big.bin.
 FROM alpine:3
 RUN apk add --no-cache openssh bash python3 \
  && ssh-keygen -A \

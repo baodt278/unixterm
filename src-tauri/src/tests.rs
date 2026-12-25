@@ -1,5 +1,5 @@
-//! Kiểm thử với SSH server thật. Bỏ qua mặc định; xem README để chạy.
-//! Cần: UNIXTERM_TEST_PORT trỏ tới sshd trên 127.0.0.1 có tài khoản demo/demo123.
+//! Tests against a real SSH server. Skipped by default; `./check.sh --ssh` starts that server and runs them.
+//! They need UNIXTERM_TEST_PORT to name an sshd on 127.0.0.1 with the account demo/demo123.
 
 use crate::{
     sftp::{self, Direction},
@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-/// Giao diện giả: tự trả lời câu hỏi và ghi lại sự kiện.
+/// A stand-in for the window: answers every question by itself and writes down the events.
 #[derive(Default)]
 struct Shared {
     core: OnceLock<Weak<Core>>,
@@ -57,7 +57,7 @@ async fn open_via(
     passwords: Vec<&'static str>,
     jump: Option<Box<Params>>,
 ) -> (Arc<Core>, Arc<Shared>, Screen, anyhow::Result<()>) {
-    // known_hosts tạm, không đụng tới ~/.ssh của người chạy.
+    // A known_hosts of its own: never touch the ~/.ssh of whoever runs this.
     static HOME: OnceLock<tempfile::TempDir> = OnceLock::new();
     HOME.get_or_init(|| {
         let d = tempfile::tempdir().unwrap();
@@ -86,7 +86,7 @@ async fn open_via(
         rows: 24,
         jump,
     };
-    // Qua máy trung gian thì địa chỉ đích tính từ trong container: sshd ở cổng 22.
+    // Through a jump host the address is seen from inside the container, where sshd is on port 22.
     let port = if params.jump.is_some() {
         22
     } else {
@@ -105,7 +105,7 @@ async fn until(what: &str, f: impl Fn() -> bool) {
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    panic!("chờ quá lâu: {what}");
+    panic!("waited too long for: {what}");
 }
 
 fn type_in(core: &Core, text: &str) {
@@ -119,10 +119,10 @@ fn shows(screen: &Screen, text: &str) -> bool {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore]
 async fn shell_follow_and_exit() {
-    let (core, shared, screen, r) = open(vec!["sai", "demo123"]).await;
+    let (core, shared, screen, r) = open(vec!["wrong", "demo123"]).await;
     r.unwrap();
-    type_in(&core, "echo so-$((40+2))\r");
-    until("echo", || shows(&screen, "so-42")).await;
+    type_in(&core, "echo sum-$((40+2))\r");
+    until("echo", || shows(&screen, "sum-42")).await;
     core.conn("c").unwrap().send(ShellCmd::Resize(132, 40));
     type_in(&core, "stty size\r");
     until("resize", || shows(&screen, "40 132")).await;
@@ -132,9 +132,9 @@ async fn shell_follow_and_exit() {
         let events = shared.events.lock().unwrap();
         events.iter().any(|(e, v)| e == "cwd" && v["path"] == p)
     };
-    until("cwd ban đầu", || cwd("/home/demo")).await;
+    until("the first cwd", || cwd("/home/demo")).await;
     type_in(&core, "cd project/src\r");
-    until("cwd sau cd", || cwd("/home/demo/project/src")).await;
+    until("cwd after cd", || cwd("/home/demo/project/src")).await;
 
     type_in(&core, "exit 3\r");
     let closed = || {
@@ -152,7 +152,7 @@ async fn wrong_password_gives_up() {
     assert!(e.contains("wrong"), "{e}");
 }
 
-/// Server xả dữ liệu mà giao diện không kịp vẽ: phải dừng ở ngưỡng, rồi chạy tiếp khi được ack.
+/// The server sends more than the window can draw: reading must stop at the limit and go on after an ack.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore]
 async fn slow_terminal_applies_backpressure() {
@@ -160,22 +160,22 @@ async fn slow_terminal_applies_backpressure() {
     r.unwrap();
     type_in(
         &core,
-        "head -c 6000000 /dev/zero | tr '\\0' x; echo; echo xong-$((1+1))\r",
+        "head -c 6000000 /dev/zero | tr '\\0' x; echo; echo done-$((1+1))\r",
     );
     tokio::time::sleep(Duration::from_secs(2)).await;
     let stuck = screen.lock().unwrap().len();
-    assert!((1 << 20..2 << 20).contains(&stuck), "đã nhận {stuck}");
+    assert!((1 << 20..2 << 20).contains(&stuck), "received {stuck}");
     let mut acked = 0;
     for _ in 0..400 {
         let n = screen.lock().unwrap().len();
         core.conn("c").unwrap().ack((n - acked) as i64);
         acked = n;
-        if shows(&screen, "xong-2") {
+        if shows(&screen, "done-2") {
             return;
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    panic!("không chạy tiếp sau khi ack");
+    panic!("did not go on after the ack");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -226,7 +226,7 @@ async fn sftp_round_trip() {
     );
     assert!(dest.join("cây thư mục/sub/rỗng").is_dir());
 
-    // Ghi đè bằng file ngắn hơn không được để sót đuôi cũ.
+    // Overwriting with a shorter file must not leave the old ending behind.
     std::fs::write(src.join("big.bin"), "ngắn").unwrap();
     let locals = vec![src.join("big.bin")];
     let up = Direction::Upload {
@@ -244,7 +244,7 @@ async fn sftp_round_trip() {
     let list = s.list(remote).await.unwrap();
     assert_eq!(list.iter().find(|e| e.name == "b2").unwrap().mode, 0o600);
 
-    // Sửa file: lưu ở bản tạm thì server phải nhận được.
+    // Editing: saving the temporary copy must reach the server.
     let local = sftp::edit(&core, "c", format!("{remote}/b2"))
         .await
         .unwrap();
@@ -287,7 +287,7 @@ async fn cancelled_download_leaves_nothing() {
         let core = core.clone();
         tokio::spawn(async move { sftp::transfer(&core, "c", "x".into(), down).await })
     };
-    until("bắt đầu tải", || {
+    until("the download to start", || {
         dir.path().join("big.bin.part").exists()
     })
     .await;
@@ -328,9 +328,9 @@ async fn goes_through_jump_host() {
     };
     let (core, _, screen, r) = open_via(vec!["demo123", "demo123"], Some(Box::new(jump))).await;
     r.unwrap();
-    type_in(&core, "echo $SSH_CONNECTION-xong\r");
-    until("đi qua máy trung gian", || {
-        shows(&screen, "127.0.0.1 22-xong")
+    type_in(&core, "echo $SSH_CONNECTION-done\r");
+    until("the way through the jump host", || {
+        shows(&screen, "127.0.0.1 22-done")
     })
     .await;
     assert_eq!(
@@ -390,7 +390,7 @@ async fn tunnels_in_three_directions() {
     tokio::spawn(async move {
         let (mut s, _) = here.accept().await.unwrap();
         let _ = s.read(&mut [0; 1024]).await;
-        s.write_all(b"HTTP/1.0 200 OK\r\n\r\ntu-may-nay-42")
+        s.write_all(b"HTTP/1.0 200 OK\r\n\r\nfrom-this-side-42")
             .await
             .unwrap();
     });
@@ -398,9 +398,9 @@ async fn tunnels_in_three_directions() {
         .await
         .unwrap();
     type_in(&core, "wget -qO- http://127.0.0.1:18083/\r");
-    until("tunnel remote", || shows(&screen, "tu-may-nay-42")).await;
+    until("tunnel remote", || shows(&screen, "from-this-side-42")).await;
 
-    // Cổng đã có người dùng phải báo lỗi chứ không im lặng.
+    // A port already in use must give an error, not silence.
     let e = core
         .tunnel_start("c", tunnel("x", Kind::Local, 18081, 8000))
         .await;
@@ -423,7 +423,7 @@ async fn monitors_server() {
     let (core, shared, _, r) = open(vec!["demo123"]).await;
     r.unwrap();
     core.monitor("c").await.unwrap();
-    until("số liệu", || {
+    until("the numbers", || {
         let events = shared.events.lock().unwrap();
         events.iter().any(|(e, v)| {
             e == "stats"

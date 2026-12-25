@@ -1,4 +1,4 @@
-//! Kết nối SSH: xác minh host key, xác thực, shell tương tác, theo dõi thư mục.
+//! SSH connections: checking the host key, logging in, the interactive shell, following the folder.
 
 use crate::{
     config,
@@ -37,7 +37,7 @@ use tokio::{
     sync::{mpsc, oneshot, Notify, OnceCell},
 };
 
-/// Kênh báo sự kiện ra giao diện. Tách trait để kiểm thử được mà không cần cửa sổ.
+/// The way events reach the window. A trait, so that tests need no window.
 pub trait Ui: Send + Sync {
     fn emit(&self, event: &str, payload: Value);
 }
@@ -54,11 +54,11 @@ pub struct Params {
     pub auth: String,
     #[serde(default)]
     pub key_path: String,
-    /// false = chỉ mở SFTP, không mở shell
+    /// false: only SFTP, no shell
     pub shell: bool,
     pub cols: u32,
     pub rows: u32,
-    /// Máy trung gian phải đi qua (ProxyJump); máy đó lại có thể có máy trung gian của nó.
+    /// The host to go through first (ProxyJump). That host may have a jump host of its own.
     #[serde(default)]
     pub jump: Option<Box<Params>>,
 }
@@ -81,10 +81,13 @@ pub enum ShellCmd {
     Resize(u32, u32),
 }
 
+/// The connection to a server, and those to the jump hosts on the way there.
+type Opened = (Handle<Client>, Vec<Handle<Client>>);
+
 trait Stream: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Stream for T {}
 
-/// Số byte đã gửi ra giao diện nhưng xterm chưa vẽ xong.
+/// Bytes sent to the window that xterm has not drawn yet.
 #[derive(Default)]
 struct Flow {
     pending: AtomicI64,
@@ -144,7 +147,7 @@ pub struct Core {
     next_prompt: AtomicU64,
 }
 
-/// Nếu kết nối bị huỷ giữa chừng thì hộp thoại đang hỏi cũng phải đóng theo.
+/// When a connection is cancelled halfway, the dialog that is asking has to close too.
 struct PromptGuard<'a>(&'a Core, u64);
 impl Drop for PromptGuard<'_> {
     fn drop(&mut self) {
@@ -198,14 +201,14 @@ impl Core {
     }
 
     pub fn disconnect(&self, id: &str) {
-        // Bỏ sender là đủ để huỷ kết nối đang dở.
+        // Dropping the sender is enough to cancel a connection in progress.
         self.connecting.lock().unwrap().remove(id);
         if let Some(conn) = self.conns.lock().unwrap().remove(id) {
             conn.flow.closed.store(true, SeqCst);
             conn.flow.wake.notify_one();
             conn.tunnels.stop_all();
             tokio::spawn(async move {
-                // Từ trong ra ngoài: máy trung gian đóng sau cùng.
+                // From the inside out: jump hosts close last.
                 for h in std::iter::once(&conn.handle).chain(conn.jumps.iter().rev()) {
                     let _ = h.disconnect(russh::Disconnect::ByApplication, "", "").await;
                 }
@@ -219,7 +222,7 @@ impl Core {
         self.connecting.lock().unwrap().insert(id.into(), tx);
         let conn = tokio::select! {
             r = self.establish(id, &p, out) => {
-                // Chỉ gỡ mục của chính mình: nếu đã bị huỷ thì nhánh dưới xử lý.
+                // Remove only our own entry. If it was cancelled, the branch below handles that.
                 if self.connecting.lock().unwrap().remove(id).is_none() {
                     bail!(tr("Connection cancelled", "Đã huỷ kết nối"));
                 }
@@ -255,15 +258,15 @@ impl Core {
         })
     }
 
-    /// Kết nối và đăng nhập, đi qua các máy trung gian nếu có. Trả kèm kết nối tới các máy đó:
-    /// phải giữ chúng sống chừng nào còn dùng kết nối chính.
+    /// Connects and logs in, through the jump hosts if there are any. Also returns the connections to those hosts:
+    /// they must stay alive for as long as the main connection is used.
     fn open_client<'a>(
         self: &'a Arc<Self>,
         id: &'a str,
         p: &'a Params,
         out: Option<(Output, Arc<Flow>)>,
         remote_targets: RemoteMap,
-    ) -> BoxFuture<'a, Result<(Handle<Client>, Vec<Handle<Client>>)>> {
+    ) -> BoxFuture<'a, Result<Opened>> {
         Box::pin(async move {
             let (stream, jumps) = self.open_stream(id, p).await?;
             let rejected = Arc::new(Mutex::new(None));
@@ -379,7 +382,7 @@ impl Core {
                     ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
                         flow.pending.fetch_add(data.len() as i64, SeqCst);
                         out(data.to_vec());
-                        // Server xả nhanh hơn tốc độ vẽ thì dừng đọc, tránh phình bộ nhớ.
+                        // The server sends faster than the window draws: stop reading, or memory keeps growing.
                         while flow.pending.load(SeqCst) > FLOW_HIGH {
                             flow.wake.notified().await;
                             if flow.closed.load(SeqCst) {
@@ -441,7 +444,7 @@ impl Core {
             }
             .context(tr("The server closed the connection during login (possibly too many failed attempts)", "Server đã đóng kết nối khi đăng nhập (có thể do sai quá nhiều lần)"))?;
 
-            // Lưu ngay khi mật khẩu được chấp nhận, kể cả khi server còn đòi thêm bước 2.
+            // Save as soon as the password is accepted, even when the server still wants a second step.
             let accepted = matches!(
                 result,
                 AuthResult::Success
@@ -486,7 +489,7 @@ impl Core {
         ))
     }
 
-    /// Trả về None nếu đăng nhập xong, Some(methods) nếu cần cách khác.
+    /// None when logged in, Some(methods) when another way is needed.
     async fn try_keys(
         &self,
         id: &str,
@@ -495,7 +498,7 @@ impl Core {
     ) -> Result<Option<MethodSet>> {
         let hash = h.best_supported_rsa_hash().await?.flatten();
         let mut remaining = MethodSet::empty();
-        // OpenSSH mặc định ngắt sau 6 lần thử, chừa lại lượt cho mật khẩu.
+        // OpenSSH hangs up after 6 tries by default. Leave some of them for the password.
         let mut budget = 4;
 
         if p.auth == "key" {
@@ -547,7 +550,7 @@ impl Core {
         }
         for name in ["id_ed25519", "id_ecdsa", "id_rsa"] {
             let path = config::expand_home(&format!("~/.ssh/{name}"));
-            // Khoá có passphrase bị bỏ qua ở chế độ tự động để không hỏi dồn dập.
+            // The automatic mode skips keys that need a passphrase, so as not to ask one question after another.
             let Ok(key) = russh::keys::load_secret_key(&path, None) else {
                 continue;
             };
@@ -576,7 +579,7 @@ impl Core {
             }
         }
         if remaining.is_empty() {
-            // Không có khoá nào để thử: hỏi lại server xem còn cách nào.
+            // There was no key to try: ask the server again which ways are left.
             if let AuthResult::Failure {
                 remaining_methods, ..
             } = h.authenticate_none(&p.user).await?
@@ -693,10 +696,10 @@ impl Core {
         }
     }
 
-    /// Báo thư mục hiện tại của shell ra giao diện mỗi khi người dùng `cd`.
+    /// Tells the window the current folder of the shell each time the user runs `cd`.
     ///
-    /// Không chèn gì vào shell: một kênh exec riêng tìm tiến trình anh em (cùng cha
-    /// sshd, có tty) rồi đọc /proc/<pid>/cwd. Server không phải Linux thì im lặng bỏ qua.
+    /// Nothing is put into the shell itself: a separate exec channel looks for the sibling process (same sshd
+    /// parent, with a tty) and reads /proc/<pid>/cwd. A server that is not Linux is quietly left alone.
     pub async fn follow(self: &Arc<Self>, id: &str) -> Result<()> {
         const SCRIPT: &str = "exec sh -c '\
             for f in /proc/[0-9]*/stat; do \
@@ -719,7 +722,7 @@ impl Core {
         .await
     }
 
-    /// Gửi số liệu CPU, RAM, ổ đĩa, mạng của server ra giao diện vài giây một lần.
+    /// Sends the CPU, RAM, disk and network numbers of the server to the window every few seconds.
     pub async fn monitor(self: &Arc<Self>, id: &str) -> Result<()> {
         let conn = self.conn(id)?;
         let (id, mut parser) = (id.to_string(), monitor::Parser::default());
@@ -731,7 +734,7 @@ impl Core {
         .await
     }
 
-    /// Chạy một script dài hơi trên kênh riêng và xử lý từng dòng nó in ra.
+    /// Runs a long-lived script on its own channel and handles every line it prints.
     async fn watch(
         self: &Arc<Self>,
         conn: &Conn,
@@ -781,7 +784,7 @@ fn ssh_config(p: &Params) -> client::Config {
     let mut config = client::Config::default();
     config.nodelay = true;
     config.keepalive_interval = Some(Duration::from_secs(30));
-    // Ưu tiên loại khoá đã có trong known_hosts, như OpenSSH, để khỏi hỏi lại vô cớ.
+    // Prefer the kinds of key already in known_hosts, like OpenSSH, so as not to ask again for no reason.
     let known = known_host_keys(&p.host, p.port).unwrap_or_default();
     let mut order = config.preferred.key.to_vec();
     order.sort_by_key(|a| !known.iter().any(|(_, k)| same_kind(&k.algorithm(), a)));
@@ -838,7 +841,7 @@ pub struct Client {
 impl client::Handler for Client {
     type Error = russh::Error;
 
-    /// Có khách vào cổng mà server mở hộ (tunnel -R): nối họ tới địa chỉ trên máy này.
+    /// Someone came to a port the server opened for us (tunnel -R): connect them to the address on this side.
     async fn server_channel_open_forwarded_tcpip(
         &mut self,
         channel: Channel<Msg>,
@@ -850,7 +853,7 @@ impl client::Handler for Client {
         _: &mut client::Session,
     ) -> Result<(), Self::Error> {
         let target = self.remote_targets.lock().unwrap().get(&port).cloned();
-        // Không có trong bảng thì bỏ `reply`, tức là từ chối.
+        // Not in the table: drop `reply`, which refuses the visitor.
         if let Some((host, port)) = target {
             tokio::spawn(async move {
                 match TcpStream::connect((host.as_str(), port)).await {

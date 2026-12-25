@@ -1,4 +1,4 @@
-//! Lưu phiên/cài đặt ra ~/.config/unixterm, mật khẩu vào GNOME Keyring.
+//! Sessions and settings go to ~/.config/unixterm, passwords to GNOME Keyring.
 
 use crate::lang::tr;
 use anyhow::{anyhow, Context, Result};
@@ -29,7 +29,7 @@ pub fn load() -> Result<Value> {
     match serde_json::from_str(&text) {
         Ok(v) => Ok(v),
         Err(_) => {
-            // Giữ lại file hỏng để người dùng còn cứu được, thay vì ghi đè lên nó.
+            // Keep the broken file, so that the user can still rescue it, instead of writing over it.
             fs::rename(&path, path.with_extension("json.broken"))?;
             Ok(json!({ "broken": true }))
         }
@@ -47,7 +47,7 @@ pub fn save(config: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Các lời gọi keyring đều chặn luồng (có thể hiện hộp thoại mở khoá), nên chạy riêng.
+/// Every call to the keyring blocks its thread (it may show a dialog to unlock), so it gets one of its own.
 async fn keyring<T: Send + 'static>(
     account: String,
     f: impl FnOnce(keyring::Entry) -> keyring::Result<T> + Send + 'static,
@@ -99,7 +99,7 @@ pub fn import_ssh_config() -> Result<Vec<Imported>> {
     Ok(parse_ssh_config(&text))
 }
 
-/// Đọc các khối `Host` cụ thể; bỏ qua mẫu có ký tự đại diện và khối `Match`.
+/// Reads the `Host` blocks that name a host. Patterns with wildcards and `Match` blocks are skipped.
 fn parse_ssh_config(text: &str) -> Vec<Imported> {
     let mut out: Vec<Imported> = vec![];
     let mut current = 0..0;
@@ -151,16 +151,16 @@ fn parse_ssh_config(text: &str) -> Vec<Imported> {
     out
 }
 
-/// Đọc file phiên xuất từ MobaXterm (.mxtsessions) hoặc chính MobaXterm.ini.
+/// Reads the sessions exported from MobaXterm (.mxtsessions), or MobaXterm.ini itself.
 pub fn import_mobaxterm(path: &std::path::Path) -> Result<Vec<Imported>> {
     let bytes = fs::read(path)?;
-    // MobaXterm ghi file theo bảng mã của Windows; phần ASCII giống nhau nên vẫn đọc được.
+    // MobaXterm writes in the Windows code page. The ASCII part is the same, so it can still be read.
     let text = String::from_utf8(bytes)
         .unwrap_or_else(|e| e.into_bytes().iter().map(|b| *b as char).collect());
     Ok(parse_mobaxterm(&text))
 }
 
-/// Mỗi mục `[Bookmarks_n]` là một thư mục (SubRep); mỗi phiên là `tên=#icon#loại%host%port%user%…`.
+/// Each `[Bookmarks_n]` is a folder (SubRep); each session is `name=#icon#kind%host%port%user%…`.
 fn parse_mobaxterm(text: &str) -> Vec<Imported> {
     let clean = |s: &str| {
         s.replace("__PTVIRG__", ";")
@@ -185,7 +185,7 @@ fn parse_mobaxterm(text: &str) -> Vec<Imported> {
             continue;
         };
         let fields: Vec<&str> = fields.split('%').collect();
-        // 0 = SSH, 7 = SFTP; các loại khác (RDP, VNC…) không dùng được ở đây.
+        // 0 is SSH, 7 is SFTP. Other kinds (RDP, VNC…) are of no use here.
         let (true, Some(host)) = (matches!(fields[0], "0" | "7"), fields.get(1)) else {
             continue;
         };
@@ -197,7 +197,7 @@ fn parse_mobaxterm(text: &str) -> Vec<Imported> {
             name: clean(name.trim()),
             host: clean(host),
             port: fields.get(2).and_then(|p| p.parse().ok()).unwrap_or(22),
-            // "[tên]" và "<default>" trỏ tới thông tin lưu riêng trong MobaXterm.
+            // "[name]" and "<default>" point to details stored only inside MobaXterm.
             user: match user.starts_with(['[', '<']) {
                 true => String::new(),
                 false => clean(user),

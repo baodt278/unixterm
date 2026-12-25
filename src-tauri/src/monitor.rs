@@ -1,4 +1,4 @@
-//! Theo dõi tài nguyên server qua một kênh exec đọc /proc. Server không phải Linux thì im lặng.
+//! Watches the server through an exec channel that reads /proc. Silent when the server is not Linux.
 
 use serde::Serialize;
 use std::time::Instant;
@@ -18,13 +18,13 @@ done'"#;
 #[derive(Serialize, Default, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Stats {
-    /// Phần trăm; None ở mẫu đầu tiên vì chưa có gì để so.
+    /// Percent. None in the first sample, with nothing to compare to yet.
     pub cpu: Option<f64>,
     pub mem_used: u64,
     pub mem_total: u64,
     pub disk_used: u64,
     pub disk_total: u64,
-    /// Byte mỗi giây.
+    /// Bytes per second.
     pub rx: Option<f64>,
     pub tx: Option<f64>,
     pub load: String,
@@ -47,7 +47,7 @@ pub struct Parser {
 }
 
 impl Parser {
-    /// Nhận từng dòng, trả về số liệu khi đủ một mẫu.
+    /// Takes one line at a time and returns the numbers once a sample is complete.
     pub fn line(&mut self, line: &str, at: Instant) -> Option<Stats> {
         let mut words = line.split_whitespace();
         let key = words.next()?;
@@ -56,7 +56,7 @@ impl Parser {
         match key {
             "cpu" => {
                 self.now.total = (0..8).map(n).sum();
-                // Cột 3 là idle, cột 4 là iowait.
+                // Column 3 is idle, column 4 is iowait.
                 self.now.busy = self.now.total - n(3) - n(4);
             }
             "MemTotal:" => self.stats.mem_total = n(0) * 1024,
@@ -72,12 +72,12 @@ impl Parser {
             }
             "disk" => {
                 self.stats.disk_used = n(2) * 1024;
-                // used + available, như cách df tính phần trăm (bỏ phần dành riêng cho root).
+                // used + available, the way df works out its percentage (without the part reserved for root).
                 self.stats.disk_total = (n(2) + n(3)) * 1024;
             }
             "net" => {
                 let name = rest.first()?;
-                // Card ảo chỉ lặp lại lưu lượng của card thật.
+                // Virtual cards only repeat the traffic of the real one.
                 let skip = ["lo", "veth", "docker", "br-", "virbr", "tun", "tap"];
                 if !skip.iter().any(|s| name.starts_with(s)) {
                     self.now.rx += n(1);

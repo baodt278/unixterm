@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app;
 mod choices;
 mod config;
 mod lang;
@@ -34,7 +35,7 @@ impl Ui for Window {
     }
 }
 
-// ---- Cấu hình ----
+// ---- Settings ----
 
 #[tauri::command]
 fn load_config() -> Res<Value> {
@@ -66,7 +67,7 @@ fn environment() -> Value {
     })
 }
 
-/// Không để async: lệnh thường chạy trên luồng chính, nơi GTK yêu cầu.
+/// Not async on purpose: a plain command runs on the main thread, where GTK has to be called.
 #[tauri::command]
 fn setting_choices() -> choices::Choices {
     choices::list()
@@ -89,7 +90,7 @@ async fn read_text(path: PathBuf) -> Res<String> {
     std::fs::read_to_string(path).map_err(err)
 }
 
-// ---- Cập nhật ----
+// ---- Updates ----
 
 #[tauri::command]
 async fn update_check() -> Res<Option<update::UpdateInfo>> {
@@ -112,7 +113,7 @@ fn relaunch(app: AppHandle) {
     app.request_restart();
 }
 
-// ---- Phiên SSH ----
+// ---- SSH sessions ----
 
 #[tauri::command]
 async fn connect(
@@ -189,7 +190,7 @@ fn tunnel_list(core: App<'_>, conn: String) -> Vec<String> {
         .unwrap_or_default()
 }
 
-// ---- File: conn = None nghĩa là máy này ----
+// ---- Files: conn = None means this computer ----
 
 #[tauri::command]
 async fn fs_realpath(core: App<'_>, conn: Option<String>, path: String) -> Res<String> {
@@ -256,7 +257,7 @@ async fn fs_chmod(core: App<'_>, conn: Option<String>, path: String, mode: u32) 
     .map_err(err)
 }
 
-/// Trên server thì xoá hẳn; trên máy này thì chuyển vào thùng rác.
+/// On a server this deletes for good; on this computer it moves to the trash.
 #[tauri::command]
 async fn fs_delete(core: App<'_>, conn: Option<String>, paths: Vec<String>) -> Res<()> {
     let Some(c) = conn else {
@@ -309,7 +310,8 @@ fn cancel_transfer(core: App<'_>, id: String) {
     }
 }
 
-/// Mở file: `editor` rỗng = trình soạn thảo mặc định, "app:…" = ứng dụng, còn lại là lệnh; `system` = ứng dụng mặc định theo loại file.
+/// Opens a file. `editor`: empty is the default text editor, "app:…" an application, anything else a command.
+/// `system`: use the default application for that kind of file.
 #[tauri::command]
 async fn open_file(
     core: App<'_>,
@@ -328,7 +330,7 @@ async fn open_file(
 fn launch(path: PathBuf, system: bool, editor: &str) -> anyhow::Result<()> {
     let mut words = editor.split_whitespace();
     let mut cmd = match words.next() {
-        // Chọn từ danh sách trong Cài đặt: "app:<tên file .desktop>".
+        // Picked from the list in Settings: "app:<name of the .desktop file>".
         Some(program) if !system && program.starts_with("app:") => {
             let mut c = Command::new("gtk-launch");
             c.arg(&program[4..]);
@@ -362,7 +364,7 @@ fn launch(path: PathBuf, system: bool, editor: &str) -> anyhow::Result<()> {
             "Không chạy được {program}: {e}"
         ))
     })?;
-    // Đợi ở luồng riêng để không để lại tiến trình zombie.
+    // Wait in a thread of its own, so that no zombie process is left behind.
     std::thread::spawn(move || child.wait());
     Ok(())
 }
@@ -372,7 +374,7 @@ async fn save_text(path: PathBuf, text: String) -> Res<()> {
     std::fs::write(path, text).map_err(err)
 }
 
-// ---- Clipboard: dùng thẳng GTK vì WebKitGTK chặn navigator.clipboard.readText ----
+// ---- Clipboard: straight from GTK, because WebKitGTK blocks navigator.clipboard.readText ----
 
 #[tauri::command]
 fn clipboard_write(text: String, primary_only: bool) {
@@ -446,7 +448,7 @@ fn main() {
         .expect("UnixTerm failed to start")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                // Xoá các bản sao tạm của file từ server.
+                // Delete the temporary copies of files from servers.
                 app.state::<Arc<Core>>().tmp.lock().unwrap().take();
             }
         });

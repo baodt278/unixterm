@@ -1,4 +1,4 @@
-//! Duyệt file và truyền file qua SFTP.
+//! Browsing and transferring files over SFTP.
 
 use crate::{
     lang::tr,
@@ -25,7 +25,7 @@ use std::{
 };
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
-/// Số file truyền song song: giúp thư mục nhiều file nhỏ không bị độ trễ mạng kéo chậm.
+/// Files transferred at the same time, so that network delay does not slow down folders with many small files.
 const PARALLEL_FILES: usize = 4;
 
 pub struct Sftp(SftpSession);
@@ -49,7 +49,7 @@ fn base_name(path: &str) -> &str {
     path.trim_end_matches('/').rsplit('/').next().unwrap_or("")
 }
 
-/// Tên file do server gửi về không đáng tin: "../x" có thể ghi ra ngoài thư mục đích.
+/// File names sent by the server cannot be trusted: "../x" could write outside the target folder.
 fn safe_name(name: &str) -> Result<&str> {
     if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\0']) {
         bail!(trf!(
@@ -104,7 +104,7 @@ impl Sftp {
         let mut out: Vec<Entry> = stream::iter(entries)
             .map(|(name, meta)| async move {
                 let link = meta.is_symlink();
-                // Symlink: hỏi thêm đích đến để biết nó có phải thư mục không.
+                // For a symlink, also ask about its target to know whether it is a folder.
                 let meta = match link {
                     true => self.0.metadata(join(path, &name)).await.unwrap_or(meta),
                     false => meta,
@@ -137,7 +137,7 @@ impl Sftp {
     }
 
     pub async fn rename(&self, from: &str, to: &str) -> Result<()> {
-        // SFTP v3 rename của OpenSSH từ chối ghi đè; server khác thì không chắc.
+        // The SFTP v3 rename of OpenSSH refuses to overwrite; other servers may not.
         if self.0.symlink_metadata(to).await.is_ok() {
             bail!(trf!("Already exists: {to}", "Đã tồn tại: {to}"));
         }
@@ -151,7 +151,7 @@ impl Sftp {
         r.map_err(|e| explain(e, path))
     }
 
-    /// Xoá đệ quy; symlink chỉ bị gỡ, không bao giờ đi theo.
+    /// Deletes everything inside too. A symlink is only removed, never followed.
     pub async fn delete(&self, path: &str) -> Result<()> {
         let meta = self.0.symlink_metadata(path).await;
         if !meta.map_err(|e| explain(e, path))?.is_dir() {
@@ -189,7 +189,7 @@ impl Sftp {
         self.0.open(path).await.map_err(|e| explain(e, path))
     }
 
-    /// Mở để ghi. Trả về thêm `true` nếu file vừa được tạo mới.
+    /// Opens for writing. Also returns `true` when the file was just created.
     async fn open_write(&self, path: &str, mode: u32) -> Result<(File, bool)> {
         let mut attrs = FileAttributes::empty();
         attrs.permissions = Some(mode & 0o777);
@@ -213,7 +213,7 @@ enum Partial {
     Remote(String),
 }
 
-/// Một lượt truyền file: tiến độ, lỗi từng file và các file dở dang cần dọn nếu huỷ.
+/// One transfer: its progress, the error of each file, and the unfinished files to clean up when cancelled.
 struct Job {
     core: Arc<Core>,
     id: String,
@@ -346,7 +346,7 @@ impl Job {
                     let full = join(&remote, name);
                     let mut meta = e.metadata();
                     if meta.is_symlink() {
-                        // Theo symlink tới file, bỏ qua symlink tới thư mục để tránh vòng lặp.
+                        // Follow symlinks to files, skip symlinks to folders: they could form a loop.
                         match sftp.0.metadata(&full).await {
                             Ok(m) if !m.is_dir() => meta = m,
                             _ => continue,
@@ -372,7 +372,7 @@ impl Job {
             while let Some((local, remote, top)) = queue.pop() {
                 let link = tokio::fs::symlink_metadata(&local).await?.is_symlink();
                 let Ok(meta) = tokio::fs::metadata(&local).await else {
-                    continue; // symlink hỏng
+                    continue; // broken symlink
                 };
                 if meta.is_file() {
                     self.total.fetch_add(meta.len(), SeqCst);
@@ -403,7 +403,7 @@ impl Job {
         Ok(())
     }
 
-    /// Lỗi ở một file không làm dừng các file còn lại.
+    /// An error in one file does not stop the others.
     async fn run<F>(&self, items: Vec<Item>, f: impl Fn(Item) -> F)
     where
         F: std::future::Future<Output = Result<()>>,
@@ -434,7 +434,7 @@ impl Job {
     }
 }
 
-/// "a.txt" -> "a (1).txt" nếu đã có, để tải về không bao giờ ghi đè file của người dùng.
+/// "a.txt" becomes "a (1).txt" when taken, so that a download never overwrites a file of the user.
 fn unique(path: PathBuf) -> PathBuf {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let ext = path
@@ -460,7 +460,7 @@ pub enum Direction {
     Download { remotes: Vec<String>, dest: PathBuf },
 }
 
-/// Truyền file và báo tiến độ qua sự kiện "transfer"; trả về lỗi nếu có file hỏng.
+/// Transfers files and tells the progress through the "transfer" event. An error means some file failed.
 pub async fn transfer(core: &Arc<Core>, conn: &str, id: String, dir: Direction) -> Result<()> {
     let cancel = Arc::new(tokio::sync::Notify::new());
     core.transfers
@@ -513,7 +513,7 @@ fn stamp(path: &Path) -> Option<(u64, i64, i64)> {
     Some((m.len(), m.mtime(), m.mtime_nsec()))
 }
 
-/// Tải file về thư mục tạm, trả về đường dẫn và tự tải ngược lên mỗi lần người dùng lưu.
+/// Downloads the file to a temporary folder and returns its path. Each save there is uploaded back.
 pub async fn edit(core: &Arc<Core>, conn_id: &str, remote: String) -> Result<PathBuf> {
     let conn = core.conn(conn_id)?;
     let sftp = conn.sftp().await?;
@@ -543,13 +543,13 @@ pub async fn edit(core: &Arc<Core>, conn_id: &str, remote: String) -> Result<Pat
         loop {
             tokio::time::sleep(Duration::from_millis(700)).await;
             let now = stamp(&path);
-            // Chờ file đứng yên qua một nhịp rồi mới tải lên, tránh bắt lúc đang ghi dở.
+            // Upload only after the file stayed the same for one round, so as not to catch it half written.
             let stable = now.is_some() && now == previous;
             previous = now;
             let changed = now != uploaded;
             if watched.strong_count() == 0 {
                 if changed {
-                    // Mất kết nối khi còn thay đổi chưa lưu: giữ file lại cho người dùng.
+                    // The connection is gone with an edit not uploaded yet: keep the file for the user.
                     keep_unsaved(&core, &path, &name);
                 }
                 drop(dir);
@@ -596,7 +596,7 @@ fn keep_unsaved(core: &Core, path: &Path, name: &str) {
     }
 }
 
-/// Liệt kê thư mục trên máy cho khung bên trái của tab SFTP.
+/// Lists a folder of this computer for the left pane of an SFTP tab.
 pub fn list_local(path: &Path) -> Result<Vec<Entry>> {
     let mut out = vec![];
     let dir = std::fs::read_dir(path).map_err(|e| {

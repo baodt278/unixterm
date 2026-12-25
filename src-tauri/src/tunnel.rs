@@ -1,4 +1,4 @@
-//! Chuyển tiếp cổng qua kết nối SSH: local (-L), remote (-R) và SOCKS5 (-D).
+//! Port forwarding over the SSH connection: local (-L), remote (-R) and SOCKS5 (-D).
 
 use crate::{
     ssh::{Conn, Core},
@@ -38,7 +38,7 @@ pub struct Tunnel {
     pub target_port: u16,
 }
 
-/// Cổng server đang mở hộ -> địa chỉ trên máy này. Handler tra bảng này khi server báo có khách.
+/// Port the server opened for us -> address on this side. The handler looks here when the server reports a visitor.
 pub type RemoteMap = Arc<Mutex<HashMap<u32, (String, u16)>>>;
 
 enum Running {
@@ -54,7 +54,7 @@ impl Tunnels {
         self.0.lock().unwrap().keys().cloned().collect()
     }
 
-    /// Đóng các cổng đang nghe trên máy này; cổng phía server tự đóng theo kết nối.
+    /// Closes the ports listening on this computer. Those on the server close with the connection.
     pub fn stop_all(&self) {
         for (_, t) in self.0.lock().unwrap().drain() {
             if let Running::Listener(task) = t {
@@ -82,7 +82,7 @@ impl Core {
                         t.listen_port
                     ))
                 })?;
-            // Server trả 0 khi cổng được mở đúng như yêu cầu.
+            // The server answers 0 when it opened exactly the port we asked for.
             let port = if port == 0 {
                 t.listen_port as u32
             } else {
@@ -146,7 +146,7 @@ async fn accept_loop(listener: TcpListener, conn: Weak<Conn>, t: Tunnel) {
                     from.port() as u32,
                 )
                 .await;
-            // Không giữ Conn trong lúc truyền: ngắt phiên là kênh tự đóng.
+            // Do not hold Conn while copying: ending the session then closes the channel by itself.
             drop(conn);
             if t.kind == Kind::Socks {
                 let code = if opened.is_ok() { 0 } else { 5 };
@@ -158,7 +158,7 @@ async fn accept_loop(listener: TcpListener, conn: Weak<Conn>, t: Tunnel) {
     }
 }
 
-/// Bắt tay SOCKS5 tối thiểu: không mật khẩu, chỉ lệnh CONNECT. Tên miền để server phân giải.
+/// The smallest SOCKS5 handshake: no password, only CONNECT. Host names are left for the server to look up.
 async fn socks_request(s: &mut TcpStream) -> Result<(String, u16)> {
     let mut head = [0; 2];
     s.read_exact(&mut head).await?;

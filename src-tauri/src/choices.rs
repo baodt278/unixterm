@@ -1,5 +1,5 @@
-//! Phông và trình soạn thảo có sẵn trên máy, để Cài đặt cho chọn thay vì bắt gõ tên.
-//! Dùng GTK nên phải gọi từ luồng chính.
+//! The fonts and text editors of this computer, so that Settings can offer them instead of asking for a name.
+//! It uses GTK, so call it from the main thread.
 
 use gtk::{gdk, gio, prelude::*};
 use serde::Serialize;
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 #[derive(Serialize)]
 pub struct Editor {
-    /// Tên file .desktop, ví dụ "org.gnome.TextEditor.desktop".
+    /// Name of the .desktop file, for example "org.gnome.TextEditor.desktop".
     pub id: String,
     pub name: String,
 }
@@ -27,7 +27,7 @@ pub fn list() -> Choices {
         .iter()
         .filter(|f| f.is_monospace())
         .map(|f| f.name().to_string())
-        // Có bề rộng cố định nhưng không phải phông chữ để gõ lệnh.
+        // Fixed width, but not fonts for typing commands.
         .filter(|n| !n.contains("Emoji") && !n.contains("SignWriting") && n != "Monospace")
         .collect();
     fonts.sort_by_key(|n| n.to_lowercase());
@@ -67,8 +67,8 @@ fn desktop_file(id: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// Trình soạn thảo có cửa sổ riêng và nhận được file. Bỏ loại chạy trong terminal (vim, nano)
-/// vì không có terminal nào để hiện, và bỏ bộ văn phòng vì nó làm hỏng file cấu hình.
+/// A text editor with its own window that can take a file. Those running in a terminal (vim, nano) are left out
+/// because there is no terminal to show them in, and office suites because they ruin config files.
 fn is_editor(desktop: &str) -> bool {
     let entry = desktop
         .split("\n[")
@@ -96,16 +96,16 @@ fn is_editor(desktop: &str) -> bool {
 mod tests {
     use super::{is_editor, list};
 
-    /// In ra danh sách thật của máy: `cargo test this_machine -- --ignored --nocapture`.
+    /// Prints the real lists of this computer: `cargo test this_machine -- --ignored --nocapture`.
     #[test]
-    #[ignore = "cần màn hình"]
+    #[ignore = "needs a screen"]
     fn this_machine() {
-        // CI không có màn hình thì không có gì để liệt kê.
+        // GitHub has no screen, so there is nothing to list.
         if gtk::init().is_err() {
             return;
         }
         let c = list();
-        println!("phông: {:?}\nmặc định: {:?}", c.fonts, c.default_editor);
+        println!("fonts: {:?}\ndefault: {:?}", c.fonts, c.default_editor);
         c.editors
             .iter()
             .for_each(|e| println!("{} = {}", e.name, e.id));
